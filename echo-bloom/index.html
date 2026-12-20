@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Echo Bloom — a rhythm garden. Catch falling seeds on the beat and the night garden blooms back into song.">
+<meta name="theme-color" content="#0b1026">
+<title>Echo Bloom — a rhythm garden</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;background:#0b1026;overflow:hidden;font-family:Georgia,'Times New Roman',serif;color:#f4ecd8}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 100% at 50% 0%,#1b2350 0%,#0b1026 60%)}
+  canvas{display:block;touch-action:none;cursor:pointer}
+  #hud{position:fixed;top:14px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+  #score{font-size:15px;letter-spacing:.18em;text-transform:uppercase;opacity:.92}
+  #score b{display:block;font-size:34px;letter-spacing:.04em;font-weight:400}
+  #combo{text-align:right;font-size:15px;letter-spacing:.18em;text-transform:uppercase;opacity:.92}
+  #combo b{display:block;font-size:34px;font-weight:400;color:#ffd98a}
+  #bar{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,#ffb3c8,#ffd98a,#9fe8c0);width:0%}
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(8,10,28,.45);backdrop-filter:blur(2px)}
+  .hidden{display:none!important}
+  h1{font-size:clamp(44px,9vw,92px);font-weight:400;letter-spacing:.06em;line-height:1.02}
+  h1 .echo{color:#9fe8c0} h1 .bloom{color:#ffb3c8}
+  .tag{margin-top:14px;font-size:clamp(15px,2.4vw,20px);font-style:italic;opacity:.9;max-width:620px;line-height:1.55}
+  .keys{margin-top:26px;display:flex;gap:10px}
+  .key{width:52px;height:52px;border:1px solid rgba(244,236,216,.5);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;background:rgba(255,255,255,.06)}
+  .key small{display:block;font-size:9px;letter-spacing:.1em;opacity:.7}
+  button{margin-top:30px;font-family:inherit;font-size:19px;letter-spacing:.14em;text-transform:uppercase;color:#141433;background:linear-gradient(180deg,#ffe3a3,#ffc978);border:0;border-radius:999px;padding:16px 42px;cursor:pointer;box-shadow:0 10px 34px rgba(255,201,120,.35);transition:transform .15s}
+  button:hover{transform:translateY(-2px)}
+  .diffs{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:18px}
+  .diffs button{margin-top:0;font-size:14px;padding:10px 22px;background:rgba(255,255,255,.08);color:#f4ecd8;box-shadow:none;border:1px solid rgba(244,236,216,.35)}
+  .diffs button.sel{background:linear-gradient(180deg,#b8f2cf,#7fdca8);color:#10241a;border-color:transparent}
+  .small{margin-top:20px;font-size:13px;opacity:.65;letter-spacing:.06em;line-height:1.7}
+  #grade{font-size:clamp(70px,14vw,130px);color:#ffd98a;line-height:1}
+  .stats{display:flex;flex-wrap:wrap;justify-content:center;gap:34px;margin-top:18px;font-size:15px;letter-spacing:.12em;text-transform:uppercase}
+  .stats b{display:block;font-size:30px;font-weight:400;margin-top:4px}
+  #hint{position:fixed;left:50%;bottom:9%;transform:translateX(-50%);font-size:16px;font-style:italic;letter-spacing:.04em;pointer-events:none;text-shadow:0 2px 12px rgba(0,0,0,.8);opacity:0;transition:opacity .6s;white-space:nowrap}
+  #judge{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%);font-size:34px;letter-spacing:.22em;text-transform:uppercase;pointer-events:none;text-shadow:0 2px 16px rgba(0,0,0,.7);opacity:0}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game"></canvas></div>
+<div id="bar"></div>
+<div id="hud" class="hidden">
+  <div id="score">Score<b id="scoreVal">0</b></div>
+  <div id="combo">Combo<b id="comboVal">0</b></div>
+</div>
+<div id="judge"></div>
+<div id="hint">catch each seed as it crosses its ring — D F J K, or tap the lane</div>
+<div id="touchBtns" class="hidden" style="position:fixed;bottom:16px;right:16px;display:flex;gap:10px;z-index:5">
+<button id="pauseBtn" style="margin:0;padding:10px 18px;font-size:14px">Pause</button>
+<button id="muteBtn" style="margin:0;padding:10px 18px;font-size:14px">Mute</button></div>
+
+<div id="title" class="screen">
+  <h1><span class="echo">Echo</span> <span class="bloom">Bloom</span></h1>
+  <p class="tag">The night garden has forgotten its song. You are the firefly conductor:
+  catch each falling seed on the beat, and the music — and the flowers — will return, layer by layer.</p>
+  <div class="keys">
+    <div class="key"><span>D<small>lane 1</small></span></div>
+    <div class="key"><span>F<small>lane 2</small></span></div>
+    <div class="key"><span>J<small>lane 3</small></span></div>
+    <div class="key"><span>K<small>lane 4</small></span></div>
+  </div>
+  <p class="small">or tap the lanes · headphones recommended · ringed seeds are echoes — catch them again one beat later<br>a Music &amp; Rhythm game · designed &amp; built with AI (Muse) · music synthesised live, no samples</p>
+  <div class="diffs">
+    <button data-diff="0">Dawn · gentle</button>
+    <button data-diff="1" class="sel">Dusk · flowing</button>
+    <button data-diff="2">Midnight · swift</button>
+  </div>
+  <button id="startBtn">Begin the song</button>
+  <p class="small" id="bestLine"></p>
+</div>
+
+<div id="results" class="screen hidden">
+  <p class="tag" style="margin:0">the garden remembers</p>
+  <div id="grade">S</div>
+  <div class="stats">
+    <div>Score<b id="rScore">0</b></div>
+    <div>Max combo<b id="rCombo">0</b></div>
+    <div>Perfect<b id="rPerfect">0</b></div>
+    <div>Bloomed<b id="rBloom">0</b></div>
+  </div>
+  <p class="tag" id="rLine"></p>
+  <button id="againBtn">Play again</button>
+  <p class="small">press Enter to replay · M to mute · P to pause</p>
+</div>
+
+<script>
+'use strict';
+/* ============================================================
+   Echo Bloom — a rhythm garden.
+   Catch falling seeds on the beat: each caught seed plays its
+   note live and blooms a flower; the accompaniment grows with
+   your combo. All music is synthesised in WebAudio, all art is
+   drawn in canvas. No assets, no network.
+   ============================================================ */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize); resize();
+
+/* ---------- music theory ---------- */
+// A minor pentatonic-ish garden scale over Am – F – C – G.
+const CHORDS = [
+  {root:110.00, tones:[220.00,261.63,329.63,440.00]},  // Am
+  {root:87.31,  tones:[174.61,220.00,261.63,349.23]},  // F
+  {root:130.81, tones:[261.63,329.63,392.00,523.25]},  // C
+  {root:98.00,  tones:[196.00,246.94,293.66,392.00]},  // G
+];
+const LANE_COLORS = ['#9fe8c0','#ffd98a','#ffb3c8','#a8c8ff'];
+const DIFFS = [
+  {name:'Dawn',     bpm:84,  density:0.55, fall:2.6, bars:16},
+  {name:'Dusk',     bpm:100, density:0.75, fall:2.2, bars:20},
+  {name:'Midnight', bpm:118, density:0.95, fall:1.8, bars:24},
+];
+let diff = 1;
+
+/* deterministic chart so every run of a difficulty is the same song */
+function mulberry32(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+function buildChart(d){
+  const cfg = DIFFS[d], rnd = mulberry32(20261220 + d * 977);
+  const beat = 60 / cfg.bpm, notes = [];
+  let lane = 1; const laneCount = [0,0,0,0];
+  for(let bar = 0; bar < cfg.bars; bar++){
+    const chord = bar % 4;
+    for(let step = 0; step < 8; step++){           // eighth notes
+      const strong = step % 2 === 0;
+      const p = cfg.density * (strong ? 0.95 : 0.55) * (bar < 2 ? 0.6 : 1);
+      if(rnd() < p){
+        // walk, but pulled toward under-used lanes; avoid same-lane repeats
+        let cand = [0,1,2,3].filter(l => Math.abs(l - lane) <= 2 && l !== lane);
+        cand.sort((a,b) => laneCount[a] - laneCount[b] || rnd() - 0.5);
+        lane = rnd() < 0.72 ? cand[0] : cand[Math.floor(rnd() * cand.length)];
+        laneCount[lane]++;
+        const t = (bar * 4 + step * 0.5) * beat;
+        notes.push({time:t, lane, chord, tone:CHORDS[chord].tones[lane], hit:false, judged:false});
+        // Midnight: occasional two-seed chord on strong beats
+        if(d === 2 && strong && bar >= 6 && rnd() < 0.16){
+          const l2 = (lane + 2) % 4; laneCount[l2]++;
+          notes.push({time:t, lane:l2, chord, tone:CHORDS[chord].tones[l2], hit:false, judged:false});
+        }
+        // Echo seeds: a soft repeat one beat later the garden asks back
+        if(bar >= 4 && step === 0 && rnd() < 0.30){
+          notes.push({time:t + beat, lane, chord, tone:CHORDS[chord].tones[lane],
+                      hit:false, judged:false, echo:true});
+        }
+      }
+    }
+  }
+  notes.sort((a,b) => a.time - b.time);
+  return {notes, duration: cfg.bars * 4 * beat + 2, beat};
+}
+
+/* ---------- audio ---------- */
+let AC = null, master = null, muted = false;
+function initAudio(){
+  if(AC) { if(AC.state === 'suspended') AC.resume(); return; }
+  try{ AC = new (window.AudioContext || window.webkitAudioContext)(); }
+  catch(e){ AC = null; return; }   // silent play beats a crash
+  master = AC.createGain(); master.gain.value = 0.85;
+  const comp = AC.createDynamicsCompressor();
+  // gentle echo so the garden feels like a place
+  const delay = AC.createDelay(1); delay.delayTime.value = 0.28;
+  const fb = AC.createGain(); fb.gain.value = 0.32;
+  const wet = AC.createGain(); wet.gain.value = 0.22;
+  master.connect(comp); comp.connect(AC.destination);
+  master.connect(delay); delay.connect(fb); fb.connect(delay);
+  delay.connect(wet); wet.connect(comp);
+}
+function pluck(freq, vol, dur){
+  if(!AC || muted) return;
+  const t = AC.currentTime;
+  const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain();
+  o.type = 'sine'; o.frequency.value = freq;
+  o2.type = 'triangle'; o2.frequency.value = freq * 2;
+  const g2 = AC.createGain(); g2.gain.value = 0.25;
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); o2.connect(g2); g2.connect(g); g.connect(master);
+  o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+}
+function pad(freq, dur, vol){
+  if(!AC || muted) return;
+  const t = AC.currentTime;
+  const o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter();
+  o.type = 'sawtooth'; o.frequency.value = freq;
+  f.type = 'lowpass'; f.frequency.value = 520; f.Q.value = 0.4;
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + dur * 0.3);
+  g.gain.linearRampToValueAtTime(0, t + dur);
+  o.connect(f); f.connect(g); g.connect(master);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+function thud(){
+  if(!AC || muted) return;
+  const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(120, t);
+  o.frequency.exponentialRampToValueAtTime(55, t + 0.18);
+  g.gain.setValueAtTime(0.16, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.25);
+}
+
+/* ---------- game state ---------- */
+const $ = id => document.getElementById(id);
+let state = 'title';            // title | playing | paused | results
+let chart = null, startAt = 0, pauseAt = 0, lastBar = -1, lastBeat = -1;
+let score = 0, combo = 0, maxCombo = 0, perfects = 0, goods = 0, misses = 0, bloomed = 0, emptyPresses = 0;
+let flowers = [], particles = [], fireflies = [], laneFlash = [0,0,0,0], judgeT = 0;
+for(let i = 0; i < 46; i++) fireflies.push({x:Math.random(), y:Math.random(), p:Math.random()*6.28, s:0.4+Math.random()*0.8});
+const laneX = i => W/2 + (i - 1.5) * Math.min(120, W * 0.16);
+const hitY = () => H * 0.82;
+
+let lastStart = 0;
+function startGame(){
+  const nowMs = performance.now();
+  if(nowMs - lastStart < 350) return;   // Enter + focused-button click
+  lastStart = nowMs;
+  if(document.activeElement) document.activeElement.blur();
+  initAudio();
+  chart = buildChart(diff);
+  score = combo = maxCombo = perfects = goods = misses = bloomed = emptyPresses = 0;
+  flowers = []; particles = []; lastBar = -1; lastBeat = -1;
+  startAt = performance.now() / 1000 + DIFFS[diff].fall + 0.8;  // seeds enter from the top
+  state = 'playing';
+  $('title').classList.add('hidden'); $('results').classList.add('hidden');
+  $('hud').classList.remove('hidden'); $('touchBtns').classList.remove('hidden');
+  $('pauseBtn').textContent = 'Pause';
+  $('muteBtn').textContent = muted ? 'Unmute' : 'Mute';
+  const hint = $('hint'); hint.style.opacity = 1;
+  setTimeout(() => { hint.style.opacity = 0; }, 7000);
+  updateHud();
+}
+function songTime(){ return performance.now()/1000 - startAt; }
+function updateHud(){
+  $('scoreVal').textContent = score.toLocaleString();
+  $('comboVal').textContent = combo;
+}
+function showJudge(text, color){
+  const j = $('judge'); j.textContent = text; j.style.color = color;
+  j.style.opacity = 1; judgeT = performance.now();
+}
+function burst(x, y, color, n){
+  for(let i = 0; i < n; i++){
+    const a = Math.random()*6.28, v = 40 + Math.random()*150;
+    particles.push({x, y, vx:Math.cos(a)*v, vy:Math.sin(a)*v - 60, life:0, max:0.7+Math.random()*0.6, color});
+  }
+}
+function pressLane(lane){
+  if(state !== 'playing') return;
+  laneFlash[lane] = 1;
+  const t = songTime();
+  let best = null, bestErr = 1e9;
+  for(const n of chart.notes){
+    if(n.judged || n.lane !== lane) continue;
+    const err = Math.abs(n.time - t);
+    if(err < bestErr){ bestErr = err; best = n; }
+    if(n.time > t + 0.3) break;
+  }
+  if(best && bestErr <= 0.16){
+    best.judged = true; best.hit = true;
+    combo++; maxCombo = Math.max(maxCombo, combo);
+    const perfect = bestErr <= 0.09;
+    if(perfect){ perfects++; score += 300 + combo * 2; showJudge('Perfect', '#ffd98a'); }
+    else { goods++; score += 150 + combo; showJudge('Good', '#9fe8c0'); }
+    pluck(best.tone, perfect ? 0.5 : 0.38, 1.4);
+    if(combo % 8 === 0) pluck(best.tone * 2, 0.22, 1.8);       // harmony blooms
+    bloomed++; $('hint').style.opacity = 0;
+    flowers.push({x:laneX(lane) + (Math.random()*70-35), y:H*0.9 + Math.random()*H*0.07,
+                  color:LANE_COLORS[lane], born:performance.now(), size:0.7+Math.random()*0.8, sway:Math.random()*6.28});
+    if(flowers.length > 90) flowers.shift();
+    burst(laneX(lane), hitY(), LANE_COLORS[lane], perfect ? 22 : 12);
+  } else {
+    combo = 0; emptyPresses++; thud(); showJudge('…', 'rgba(244,236,216,.55)');
+  }
+  updateHud();
+}
+function endGame(){
+  state = 'results';
+  const total = chart.notes.length;
+  const acc = total ? (perfects + goods * 0.6) / (total + emptyPresses) : 0;
+  const grade = acc >= 0.92 ? 'S' : acc >= 0.82 ? 'A' : acc >= 0.68 ? 'B' : acc >= 0.5 ? 'C' : 'D';
+  $('grade').textContent = grade;
+  $('rScore').textContent = score.toLocaleString();
+  $('rCombo').textContent = maxCombo;
+  $('rPerfect').textContent = perfects + ' / ' + total;
+  $('rBloom').textContent = bloomed;
+  $('rLine').dataset.acc = Math.round(acc * 100) + '% accuracy · ';
+  $('rLine').textContent = ($('rLine').dataset.acc || '') + (
+    grade === 'S' ? 'Every seed found its beat. The garden sings in full chorus.' :
+    grade === 'A' ? 'The flowers stand tall — the song is almost whole.' :
+    grade === 'B' ? 'Patches of colour return to the night garden.' :
+    grade === 'C' ? 'A few brave blooms. The garden believes in you.' :
+                    'Even one flower is a beginning. Conduct again.');
+  $('hud').classList.add('hidden'); $('touchBtns').classList.add('hidden');
+  $('results').classList.remove('hidden');
+  try{
+    const key = 'echoBloomBest' + diff;
+    const prev = +(localStorage.getItem(key) || 0);
+    if(score > prev) localStorage.setItem(key, score);
+  }catch(e){}
+  // closing arpeggio
+  [440, 523.25, 659.25, 880].forEach((f, i) => setTimeout(() => pluck(f, 0.35, 2.2), i * 160));
+}
+
+/* ---------- accompaniment: grows with combo ---------- */
+function accompaniment(t){
+  const beatIdx = Math.floor(t / chart.beat);
+  if(beatIdx !== lastBeat && beatIdx >= 0 && t < chart.duration - 2){
+    lastBeat = beatIdx;
+    // woodblock heartbeat: strong on the bar, soft between — the pulse
+    // the player conducts against, present even after a miss.
+    pluck(beatIdx % 4 === 0 ? 660 : 520, beatIdx % 4 === 0 ? 0.14 : 0.06, 0.16);
+    if(combo >= 12 && beatIdx % 2 === 1) pluck(990, 0.05, 0.12);
+  }
+  const bar = Math.floor(t / (chart.beat * 4));
+  if(bar === lastBar || bar < 0 || bar >= DIFFS[diff].bars) return;
+  lastBar = bar;
+  const chord = CHORDS[bar % 4];
+  pad(chord.root, chart.beat * 4.2, 0.10);                       // roots always
+  if(combo >= 6)  chord.tones.forEach(f => pad(f, chart.beat * 4.2, 0.028));
+  if(combo >= 16) [0,1,2,3].forEach(i =>                          // soft arpeggio
+    setTimeout(() => { if(state === 'playing') pluck(chord.tones[i] * 2, 0.10, 1.1); }, i * chart.beat * 500));
+  if(combo >= 28) pad(chord.root * 2, chart.beat * 4.2, 0.05);   // high shimmer
+}
+
+/* ---------- drawing ---------- */
+function draw(now){
+  const t = state === 'paused' ? pauseAt - startAt : state === 'playing' ? songTime() : chart ? chart.duration : 0;
+  const prog = chart && state !== 'title' ? Math.max(0, Math.min(1, t / chart.duration)) : 0;
+  // sky: deep night warming toward dawn as the song blooms
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  const warm = prog * 0.55 + Math.min(combo, 40) / 40 * 0.2;
+  sky.addColorStop(0, `rgb(${11+warm*40|0},${16+warm*22|0},${38+warm*10|0})`);
+  sky.addColorStop(0.65, `rgb(${24+warm*70|0},${28+warm*40|0},${64-warm*8|0})`);
+  sky.addColorStop(1, `rgb(${16+warm*60|0},${34+warm*46|0},${40|0})`);
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  // moon
+  const mx = W * 0.82, my = H * 0.16;
+  const glow = ctx.createRadialGradient(mx, my, 4, mx, my, 130);
+  glow.addColorStop(0, 'rgba(255,240,200,.85)'); glow.addColorStop(0.25, 'rgba(255,240,200,.22)');
+  glow.addColorStop(1, 'rgba(255,240,200,0)');
+  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(mx, my, 130, 0, 6.29); ctx.fill();
+  ctx.fillStyle = '#fdf3d0'; ctx.beginPath(); ctx.arc(mx, my, 30, 0, 6.29); ctx.fill();
+  ctx.fillStyle = 'rgba(210,190,140,.5)';
+  [[-9,-6,6],[10,8,4],[4,-14,3]].forEach(c => { ctx.beginPath(); ctx.arc(mx+c[0], my+c[1], c[2], 0, 6.29); ctx.fill(); });
+  // hills
+  ctx.fillStyle = 'rgba(14,34,36,.85)';
+  ctx.beginPath(); ctx.moveTo(0, H*0.86);
+  for(let x = 0; x <= W; x += 40) ctx.lineTo(x, H*0.86 - Math.sin(x*0.004+2)*26 - Math.sin(x*0.011)*10);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
+  ctx.fillStyle = 'rgba(9,24,26,.95)';
+  ctx.beginPath(); ctx.moveTo(0, H*0.92);
+  for(let x = 0; x <= W; x += 40) ctx.lineTo(x, H*0.92 - Math.sin(x*0.005)*16);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
+  // fireflies
+  for(const f of fireflies){
+    const fx = (f.x + Math.sin(now*0.0002*f.s + f.p)*0.02) * W;
+    const fy = (f.y*0.75 + Math.cos(now*0.0003*f.s + f.p)*0.02) * H;
+    const a = 0.25 + 0.55 * (0.5 + 0.5*Math.sin(now*0.002*f.s + f.p*3));
+    ctx.fillStyle = `rgba(255,226,150,${a})`;
+    ctx.beginPath(); ctx.arc(fx, fy, 2.1, 0, 6.29); ctx.fill();
+  }
+  // lanes
+  if(state === 'playing' || state === 'paused'){
+    for(let i = 0; i < 4; i++){
+      const x = laneX(i);
+      laneFlash[i] = Math.max(0, laneFlash[i] - 0.06);
+      const g = ctx.createLinearGradient(0, H*0.1, 0, hitY());
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(1, LANE_COLORS[i] + (laneFlash[i] > 0.1 ? '55' : '22'));
+      ctx.fillStyle = g;
+      const laneW = Math.min(68, Math.min(120, W * 0.16) * 0.92);
+      ctx.fillRect(x - laneW/2, H*0.08, laneW, hitY() - H*0.08);
+      // receptor ring, pulsing on the beat
+      const beatPhase = ((t / chart.beat) % 1 + 1) % 1;
+      const r = Math.min(26, Math.min(120, W * 0.16) * 0.42) + (1 - beatPhase) * 5 + laneFlash[i] * 8;
+      ctx.strokeStyle = LANE_COLORS[i]; ctx.lineWidth = 2.5;
+      ctx.globalAlpha = 0.55 + laneFlash[i] * 0.45;
+      ctx.beginPath(); ctx.arc(x, hitY(), r, 0, 6.29); ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(244,236,216,.75)';
+      ctx.font = '15px Georgia'; ctx.textAlign = 'center';
+      ctx.fillText('DFJK'[i], x, hitY() + 52);
+    }
+    // falling seeds
+    const fall = DIFFS[diff].fall;
+    for(const n of chart.notes){
+      if(n.judged) continue;
+      const dt = n.time - t;
+      if(dt > fall || dt < -0.25) continue;
+      const y = hitY() - (dt / fall) * (hitY() - H*0.06);
+      const x = laneX(n.lane);
+      const near = Math.max(0, 1 - Math.abs(dt) / 0.35);
+      ctx.save(); ctx.translate(x, y);
+      ctx.shadowColor = LANE_COLORS[n.lane]; ctx.shadowBlur = 14 + near * 22;
+      ctx.fillStyle = LANE_COLORS[n.lane];
+      // teardrop seed
+      ctx.beginPath();
+      ctx.moveTo(0, -20); ctx.quadraticCurveTo(14, -2, 11, 10);
+      ctx.quadraticCurveTo(7, 20, 0, 20); ctx.quadraticCurveTo(-7, 20, -11, 10);
+      ctx.quadraticCurveTo(-14, -2, 0, -20); ctx.fill();
+      if(n.echo){ ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(0, 0, 24 + Math.sin(now*0.008)*3, 0, 6.29); ctx.stroke(); }
+      ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,.85)';
+      ctx.beginPath(); ctx.arc(-3.5, 2, 3.4, 0, 6.29); ctx.fill();
+      ctx.restore();
+    }
+  }
+  // flowers
+  for(const fl of flowers){
+    const age = Math.min(1, (now - fl.born) / 650);
+    const ease = 1 - Math.pow(1 - age, 3);
+    const sway = Math.sin(now*0.0012 + fl.sway) * 4;
+    const stemH = 44 * fl.size * ease;
+    ctx.strokeStyle = 'rgba(110,200,140,.9)'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(fl.x, fl.y);
+    ctx.quadraticCurveTo(fl.x + sway*0.4, fl.y - stemH*0.6, fl.x + sway, fl.y - stemH); ctx.stroke();
+    const cx = fl.x + sway, cy = fl.y - stemH, pr = 11 * fl.size * ease;
+    ctx.fillStyle = fl.color;
+    for(let p = 0; p < 6; p++){
+      const a = p * 1.047 + fl.sway;
+      ctx.beginPath();
+      ctx.ellipse(cx + Math.cos(a)*pr*0.85, cy + Math.sin(a)*pr*0.85, pr*0.72, pr*0.42, a, 0, 6.29);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.arc(cx, cy, pr*0.42, 0, 6.29); ctx.fill();
+  }
+  // particles
+  particles = particles.filter(p => p.life < p.max);
+  for(const p of particles){
+    p.life += 1/60; p.x += p.vx/60; p.y += p.vy/60; p.vy += 190/60;
+    ctx.globalAlpha = Math.max(0, 1 - p.life / p.max);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, 6.29); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  if(state === 'paused'){
+    ctx.fillStyle = 'rgba(8,10,28,.55)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#f4ecd8'; ctx.font = '34px Georgia'; ctx.textAlign = 'center';
+    ctx.fillText('Paused — tap Resume or press P', W/2, H/2);
+  }
+  $('bar').style.width = (prog * 100) + '%';
+  const j = $('judge');
+  if(j.style.opacity > 0) j.style.opacity = Math.max(0, 1 - (now - judgeT) / 620);
+}
+function frame(now){
+  if(state === 'playing'){
+    const t = songTime();
+    accompaniment(t);
+    for(const n of chart.notes){
+      if(!n.judged && t - n.time > 0.16){
+        n.judged = true; misses++; combo = 0;
+        showJudge('Miss', 'rgba(255,150,150,.9)'); updateHud();
+      }
+      if(n.time > t + 0.3) break;
+    }
+    if(t > chart.duration) endGame();
+  }
+  draw(now);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- input ---------- */
+const KEYMAP = {d:0, f:1, j:2, k:3};
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if(k in KEYMAP){ if(!e.repeat) pressLane(KEYMAP[k]); }
+  else if(k === 'm'){ toggleMute(); }
+  else if(k === 'p'){ togglePause(); }
+  else if(k === 'enter' && state !== 'playing') startGame();
+});
+canvas.addEventListener('pointerdown', e => {
+  if(state !== 'playing') return;
+  let best = 0, bd = 1e9;
+  for(let i = 0; i < 4; i++){ const d = Math.abs(e.clientX - laneX(i)); if(d < bd){ bd = d; best = i; } }
+  pressLane(best);
+});
+document.querySelectorAll('.diffs button').forEach(b => b.addEventListener('click', () => {
+  diff = +b.dataset.diff;
+  document.querySelectorAll('.diffs button').forEach(x => x.classList.toggle('sel', x === b));
+  showBest();
+}));
+function toggleMute(){
+  muted = !muted;
+  if(master) master.gain.value = muted ? 0 : 0.85;
+  $('muteBtn').textContent = muted ? 'Unmute' : 'Mute';
+  showJudge(muted ? 'Muted' : 'Sound on', '#f4ecd8');
+}
+function togglePause(){
+  if(state === 'playing'){ state = 'paused'; pauseAt = performance.now()/1000; if(AC) AC.suspend(); }
+  else if(state === 'paused'){ state = 'playing'; startAt += performance.now()/1000 - pauseAt; if(AC) AC.resume(); }
+  else return;
+  $('pauseBtn').textContent = state === 'paused' ? 'Resume' : 'Pause';
+}
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden && state === 'playing') togglePause();
+});
+window.addEventListener('blur', () => { if(state === 'playing') togglePause(); });
+function showBest(){
+  try{
+    const v = +(localStorage.getItem('echoBloomBest' + diff) || 0);
+    $('bestLine').textContent = v ? `best on ${DIFFS[diff].name}: ${v.toLocaleString()}` : '';
+  }catch(e){}
+}
+showBest();
+$('startBtn').addEventListener('click', startGame);
+$('againBtn').addEventListener('click', startGame);
+$('pauseBtn').addEventListener('click', e => { e.stopPropagation(); togglePause(); });
+$('muteBtn').addEventListener('click', e => { e.stopPropagation(); initAudio(); toggleMute(); });
+</script>
+</body>
+</html>
