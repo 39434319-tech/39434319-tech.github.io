@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Download Echo Bloom</title>
+<style>body{font-family:Georgia,serif;background:#0b1026;color:#f4ecd8;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;margin:0;gap:16px;text-align:center;padding:20px}button{font-size:20px;padding:12px 28px;border-radius:999px;border:1px solid #9fe8c0;background:transparent;color:#9fe8c0;cursor:pointer}p{max-width:560px;line-height:1.6}</style>
+</head><body>
+<h1>Echo Bloom</h1>
+<p>Download package: the game (<code>index.html</code>), README, thumbnail, and gameplay video, in one zip.</p>
+<button id="dl">Download echo-bloom.zip</button>
+<p id="status">Preparing download…</p>
+<script>
+async function download(){
+  const status=document.getElementById('status');
+  try{
+    status.textContent='Fetching package…';
+    const res=await fetch('echo-bloom.zip.b64');
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const b64=(await res.text()).replace(/\s+/g,'');
+    const bin=atob(b64); const bytes=new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+    const blob=new Blob([bytes],{type:'application/zip'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob); a.download='echo-bloom.zip';
+    document.body.appendChild(a); a.click(); a.remove();
+    status.textContent='Download started. If it did not, tap the button above.';
+  }catch(e){ status.textContent='Could not prepare the download ('+e.message+'). Tap the button to retry.'; }
+}
+document.getElementById('dl').addEventListener('click',download);
+download();
+</script>
+</body></html>
