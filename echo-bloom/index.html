@@ -43,10 +43,10 @@
 <div id="bar"></div>
 <div id="hud" class="hidden">
   <div id="score">Score<b id="scoreVal">0</b></div>
-  <div id="combo">Combo<b id="comboVal">0</b></div>
+  <div id="combo">Combo<b id="comboVal">0</b><div id="chain" style="font-size:12px;letter-spacing:.14em;color:#a8c8ff;margin-top:2px">Echo chain ○○</div></div>
 </div>
 <div id="judge"></div>
-<div id="hint">catch each seed as it crosses its ring — D F J K, or tap the lane</div>
+<div id="hint">catch each seed as it crosses its ring — D F J K, or tap · ringed echoes build a chain</div>
 <div id="touchBtns" class="hidden" style="position:fixed;bottom:16px;right:16px;display:flex;gap:10px;z-index:5">
 <button id="pauseBtn" style="margin:0;padding:10px 18px;font-size:14px">Pause</button>
 <button id="muteBtn" style="margin:0;padding:10px 18px;font-size:14px">Mute</button></div>
@@ -61,7 +61,7 @@
     <div class="key"><span>J<small>lane 3</small></span></div>
     <div class="key"><span>K<small>lane 4</small></span></div>
   </div>
-  <p class="small">or tap the lanes · headphones recommended · ringed seeds are echoes — catch them again one beat later<br>a Music &amp; Rhythm game · designed &amp; built with AI (Muse) · music synthesised live, no samples</p>
+  <p class="small">or tap the lanes · headphones recommended · ringed seeds are echoes — catch them again one beat later<br>catch 2 echoes without missing one to trigger a <b style="color:#ffb3c8">Bloom Wave</b>: the whole garden grows<br>a Music &amp; Rhythm game · designed &amp; built with AI (Muse) · music synthesised live, no samples</p>
   <div class="diffs">
     <button data-diff="0">Dawn · gentle</button>
     <button data-diff="1" class="sel">Dusk · flowing</button>
@@ -79,6 +79,7 @@
     <div>Max combo<b id="rCombo">0</b></div>
     <div>Perfect<b id="rPerfect">0</b></div>
     <div>Bloomed<b id="rBloom">0</b></div>
+    <div>Bloom waves<b id="rWaves">0</b></div>
   </div>
   <p class="tag" id="rLine"></p>
   <button id="againBtn">Play again</button>
@@ -136,7 +137,9 @@ function buildChart(d){
       if(rnd() < p){
         // walk, but pulled toward under-used lanes; avoid same-lane repeats
         let cand = [0,1,2,3].filter(l => Math.abs(l - lane) <= 2 && l !== lane);
-        cand.sort((a,b) => laneCount[a] - laneCount[b] || rnd() - 0.5);
+        // deterministic tie-break keys: a comparator calling rnd() makes the
+        // chart depend on the engine's sort implementation
+        cand = cand.map(l => ({l, k: laneCount[l] * 10 + rnd()})).sort((a,b) => a.k - b.k).map(o => o.l);
         lane = rnd() < 0.72 ? cand[0] : cand[Math.floor(rnd() * cand.length)];
         laneCount[lane]++;
         const t = (bar * 4 + step * 0.5) * beat;
@@ -154,27 +157,48 @@ function buildChart(d){
       }
     }
   }
-  notes.sort((a,b) => a.time - b.time);
-  return {notes, duration: cfg.bars * 4 * beat + 2, beat};
+  // guarantee enough echoes for the chain mechanic on every difficulty
+  let echoCount = notes.filter(n => n.echo).length;
+  for(const n of notes){
+    if(echoCount >= 4) break;
+    const bar = Math.round(n.time / (4 * beat));
+    if(n.echo || bar < 4 || Math.abs(n.time - bar * 4 * beat) > 0.001) continue;
+    if(notes.some(m => m.lane === n.lane && Math.abs(m.time - (n.time + beat)) < 0.001)) continue;
+    notes.push({time:n.time + beat, lane:n.lane, chord:n.chord, tone:n.tone, hit:false, judged:false, echo:true});
+    echoCount++;
+  }
+  notes.sort((a,b) => a.time - b.time || a.lane - b.lane);
+  const deduped = notes.filter((n,i) => i === 0 || n.time !== notes[i-1].time || n.lane !== notes[i-1].lane);
+  return {notes: deduped, duration: cfg.bars * 4 * beat + 2, beat};
 }
 
 /* ---------- audio ---------- */
-let AC = null, master = null, muted = false;
+let AC = null, master = null, leadBus = null, accompBus = null, muted = false;
+const MASTER_GAIN = 0.72;   // headroom: worst-case coincident peak stays under -3 dBFS
 function initAudio(){
   if(AC) { if(AC.state === 'suspended') AC.resume(); return; }
   try{ AC = new (window.AudioContext || window.webkitAudioContext)(); }
   catch(e){ AC = null; return; }   // silent play beats a crash
-  master = AC.createGain(); master.gain.value = 0.85;
+  master = AC.createGain(); master.gain.value = muted ? 0 : MASTER_GAIN;
+  // lead (player notes) sits on top; accompaniment bus is tucked 4.4 dB under
+  leadBus = AC.createGain(); leadBus.gain.value = 1.0; leadBus.connect(master);
+  accompBus = AC.createGain(); accompBus.gain.value = 0.6; accompBus.connect(master);
   const comp = AC.createDynamicsCompressor();
-  // gentle echo so the garden feels like a place
+  comp.threshold.value = -18; comp.knee.value = 18; comp.ratio.value = 4;
+  comp.attack.value = 0.004; comp.release.value = 0.24;
+  const limiter = AC.createDynamicsCompressor();   // safety ceiling, rarely touched
+  limiter.threshold.value = -3; limiter.knee.value = 0; limiter.ratio.value = 20;
+  limiter.attack.value = 0.001; limiter.release.value = 0.18;
+  master.connect(comp); comp.connect(limiter); limiter.connect(AC.destination);
+  // gentle echo on the lead only, darkened each repeat so it never muddies pads
   const delay = AC.createDelay(1); delay.delayTime.value = 0.28;
-  const fb = AC.createGain(); fb.gain.value = 0.32;
-  const wet = AC.createGain(); wet.gain.value = 0.22;
-  master.connect(comp); comp.connect(AC.destination);
-  master.connect(delay); delay.connect(fb); fb.connect(delay);
+  const damp = AC.createBiquadFilter(); damp.type = 'lowpass'; damp.frequency.value = 1800;
+  const fb = AC.createGain(); fb.gain.value = 0.28;
+  const wet = AC.createGain(); wet.gain.value = 0.16;
+  leadBus.connect(delay); delay.connect(damp); damp.connect(fb); fb.connect(delay);
   delay.connect(wet); wet.connect(comp);
 }
-function pluck(freq, vol, dur){
+function pluck(freq, vol, dur, bus){
   if(!AC || muted) return;
   const t = AC.currentTime;
   const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain();
@@ -184,7 +208,7 @@ function pluck(freq, vol, dur){
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(vol, t + 0.012);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g); o2.connect(g2); g2.connect(g); g.connect(master);
+  o.connect(g); o2.connect(g2); g2.connect(g); g.connect(bus === 'accomp' ? accompBus : leadBus);
   o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
 }
 function pad(freq, dur, vol){
@@ -192,11 +216,11 @@ function pad(freq, dur, vol){
   const t = AC.currentTime;
   const o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter();
   o.type = 'sawtooth'; o.frequency.value = freq;
-  f.type = 'lowpass'; f.frequency.value = 520; f.Q.value = 0.4;
+  f.type = 'lowpass'; f.frequency.value = 420; f.Q.value = 0.4;
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(vol, t + dur * 0.3);
   g.gain.linearRampToValueAtTime(0, t + dur);
-  o.connect(f); f.connect(g); g.connect(master);
+  o.connect(f); f.connect(g); g.connect(accompBus);
   o.start(t); o.stop(t + dur + 0.05);
 }
 function thud(){
@@ -204,9 +228,9 @@ function thud(){
   const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
   o.type = 'sine'; o.frequency.setValueAtTime(120, t);
   o.frequency.exponentialRampToValueAtTime(55, t + 0.18);
-  g.gain.setValueAtTime(0.16, t);
+  g.gain.setValueAtTime(0.10, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
-  o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.25);
+  o.connect(g); g.connect(accompBus); o.start(t); o.stop(t + 0.25);
 }
 
 /* ---------- game state ---------- */
@@ -215,7 +239,18 @@ let state = 'title';            // title | playing | paused | results
 let chart = null, startAt = 0, pauseAt = 0, lastBar = -1, lastBeat = -1;
 let score = 0, combo = 0, maxCombo = 0, perfects = 0, goods = 0, misses = 0, bloomed = 0, emptyPresses = 0;
 let flowers = [], particles = [], fireflies = [], laneFlash = [0,0,0,0], judgeT = 0;
+let echoChain = 0, echoWaves = 0, waveLevel = 0, wavePulseAt = 0, echoHintShown = false;
+let beatRings = [], lastBeatDrawn = -1, ambientPetals = [];
 for(let i = 0; i < 46; i++) fireflies.push({x:Math.random(), y:Math.random(), p:Math.random()*6.28, s:0.4+Math.random()*0.8});
+/* layered garden scenery, precomputed once (seeded) — cheap per frame */
+const sceneRnd = mulberry32(777);
+const stars = [], farTrees = [], bushes = [], grassTufts = [], bgFlowers = [], fgBlades = [];
+for(let i=0;i<95;i++) stars.push({x:sceneRnd(),y:sceneRnd()*0.55,r:0.6+sceneRnd()*1.5,bucket:i%3});
+for(let i=0;i<30;i++){const x=sceneRnd(); farTrees.push({x,h:(0.05+sceneRnd()*0.09)*(0.4+0.6*Math.min(1,Math.abs(x-0.5)*2.4)),w:0.012+sceneRnd()*0.016});}
+for(let i=0;i<24;i++){const x=sceneRnd(); bushes.push({x,y:0.885+sceneRnd()*0.075,r:0.02+sceneRnd()*0.035,ph:sceneRnd()*6.28});}
+for(let i=0;i<64;i++) grassTufts.push({x:sceneRnd(),y:0.875+sceneRnd()*0.11,h:0.018+sceneRnd()*0.03,ph:sceneRnd()*6.28});
+for(let i=0;i<76;i++) bgFlowers.push({x:sceneRnd(),y:0.865+sceneRnd()*0.12,ci:i%4,r:1.6+sceneRnd()*2.2});
+for(let i=0;i<86;i++){const x=sceneRnd(); fgBlades.push({x,h:(0.035+sceneRnd()*0.05)*(0.55+0.75*Math.min(1,Math.abs(x-0.5)*2)),lean:(sceneRnd()-0.5)*0.02,ph:sceneRnd()*6.28});}
 const laneX = i => W/2 + (i - 1.5) * Math.min(120, W * 0.16);
 const hitY = () => H * 0.82;
 
@@ -228,7 +263,8 @@ function startGame(){
   initAudio();
   chart = buildChart(diff);
   score = combo = maxCombo = perfects = goods = misses = bloomed = emptyPresses = 0;
-  flowers = []; particles = []; lastBar = -1; lastBeat = -1;
+  flowers = []; particles = []; beatRings = []; ambientPetals = []; lastBar = -1; lastBeat = -1; lastBeatDrawn = -1;
+  echoChain = echoWaves = waveLevel = 0; echoHintShown = false;
   startAt = performance.now() / 1000 + DIFFS[diff].fall + 0.8;  // seeds enter from the top
   state = 'playing';
   $('title').classList.add('hidden'); $('results').classList.add('hidden');
@@ -243,6 +279,7 @@ function songTime(){ return performance.now()/1000 - startAt; }
 function updateHud(){
   $('scoreVal').textContent = score.toLocaleString();
   $('comboVal').textContent = combo;
+  $('chain').textContent = 'Echo chain ' + '●'.repeat(echoChain) + '○'.repeat(Math.max(0, 2 - echoChain)) + (waveLevel ? ' · garden Lv' + waveLevel : '');
 }
 function showJudge(text, color){
   const j = $('judge'); j.textContent = text; j.style.color = color;
@@ -251,6 +288,7 @@ function showJudge(text, color){
 function burst(x, y, color, n){
   for(let i = 0; i < n; i++){
     const a = Math.random()*6.28, v = 40 + Math.random()*150;
+    if(particles.length > 240) particles.splice(0, particles.length - 240);
     particles.push({x, y, vx:Math.cos(a)*v, vy:Math.sin(a)*v - 60, life:0, max:0.7+Math.random()*0.6, color});
   }
 }
@@ -271,12 +309,29 @@ function pressLane(lane){
     const perfect = bestErr <= 0.09;
     if(perfect){ perfects++; score += 300 + combo * 2; showJudge('Perfect', '#ffd98a'); }
     else { goods++; score += 150 + combo; showJudge('Good', '#9fe8c0'); }
-    pluck(best.tone, perfect ? 0.5 : 0.38, 1.4);
-    if(combo % 8 === 0) pluck(best.tone * 2, 0.22, 1.8);       // harmony blooms
+    pluck(best.tone, perfect ? 0.42 : 0.33, 1.4);
+    if(combo % 8 === 0) pluck(best.tone * 2, 0.16, 1.8);       // harmony blooms
     bloomed++; $('hint').style.opacity = 0;
-    flowers.push({x:laneX(lane) + (Math.random()*70-35), y:H*0.9 + Math.random()*H*0.07,
-                  color:LANE_COLORS[lane], born:performance.now(), size:0.7+Math.random()*0.8, sway:Math.random()*6.28});
-    if(flowers.length > 90) flowers.shift();
+    /* Echo Chain: catching a ringed echo extends the chain (+150 x chain,
+       a soft fifth above the note, extra petal ring on its flower). The
+       chain breaks only if an echo seed slips by uncaught. At chain 2 a
+       Bloom Wave fires: +400, every flower grows, garden level rises. */
+    let chainFlower = false;
+    if(best.echo){
+      echoChain++; chainFlower = true;
+      score += 150 * echoChain;
+      pluck(best.tone * 1.5, 0.14, 1.6);
+      if(echoChain >= 2){
+        echoChain = 0; echoWaves++; waveLevel = Math.min(3, waveLevel + 1);
+        score += 400; wavePulseAt = performance.now();
+        flowers.forEach(fl => fl.size = Math.min(1.45, fl.size * 1.12));
+        for(let i = 0; i < 4; i++) burst(laneX(i), hitY(), LANE_COLORS[i], 16);
+        showJudge('Bloom Wave!', '#ffb3c8');
+      } else showJudge('Echo chain ●○', '#a8c8ff');
+    }
+    flowers.push({x:laneX(lane) + (Math.random()*110-55), y:H*0.9 + Math.random()*H*0.07,
+                  color:LANE_COLORS[lane], born:performance.now(), size:0.6+Math.random()*0.65, sway:Math.random()*6.28, chain:chainFlower});
+    if(flowers.length > 64) flowers.shift();
     burst(laneX(lane), hitY(), LANE_COLORS[lane], perfect ? 22 : 12);
   } else {
     combo = 0; emptyPresses++; thud(); showJudge('…', 'rgba(244,236,216,.55)');
@@ -293,6 +348,7 @@ function endGame(){
   $('rCombo').textContent = maxCombo;
   $('rPerfect').textContent = perfects + ' / ' + total;
   $('rBloom').textContent = bloomed;
+  $('rWaves').textContent = echoWaves;
   $('rLine').dataset.acc = Math.round(acc * 100) + '% accuracy · ';
   $('rLine').textContent = ($('rLine').dataset.acc || '') + (
     grade === 'S' ? 'Every seed found its beat. The garden sings in full chorus.' :
@@ -308,7 +364,7 @@ function endGame(){
     if(score > prev) localStorage.setItem(key, score);
   }catch(e){}
   // closing arpeggio
-  [440, 523.25, 659.25, 880].forEach((f, i) => setTimeout(() => pluck(f, 0.35, 2.2), i * 160));
+  [440, 523.25, 659.25, 880].forEach((f, i) => setTimeout(() => pluck(f, 0.30, 2.2), i * 160));
 }
 
 /* ---------- accompaniment: grows with combo ---------- */
@@ -318,66 +374,158 @@ function accompaniment(t){
     lastBeat = beatIdx;
     // woodblock heartbeat: strong on the bar, soft between — the pulse
     // the player conducts against, present even after a miss.
-    pluck(beatIdx % 4 === 0 ? 660 : 520, beatIdx % 4 === 0 ? 0.14 : 0.06, 0.16);
-    if(combo >= 12 && beatIdx % 2 === 1) pluck(990, 0.05, 0.12);
+    // low pulse under the melody register (was 520/660 Hz, masking the lead)
+    pluck(beatIdx % 4 === 0 ? 196 : 147, beatIdx % 4 === 0 ? 0.075 : 0.04, 0.14, 'accomp');
+    if(combo >= 12 && beatIdx % 2 === 1) pluck(392, 0.03, 0.12, 'accomp');
   }
   const bar = Math.floor(t / (chart.beat * 4));
   if(bar === lastBar || bar < 0 || bar >= DIFFS[diff].bars) return;
   lastBar = bar;
   const chord = CHORDS[bar % 4];
-  pad(chord.root, chart.beat * 4.2, 0.10);                       // roots always
-  if(combo >= 6)  chord.tones.forEach(f => pad(f, chart.beat * 4.2, 0.028));
+  pad(chord.root, chart.beat * 4.2, 0.07);                       // roots always
+  if(combo >= 6)  chord.tones.forEach(f => pad(f, chart.beat * 4.2, 0.016));
   if(combo >= 16) [0,1,2,3].forEach(i =>                          // soft arpeggio
-    setTimeout(() => { if(state === 'playing') pluck(chord.tones[i] * 2, 0.10, 1.1); }, i * chart.beat * 500));
-  if(combo >= 28) pad(chord.root * 2, chart.beat * 4.2, 0.05);   // high shimmer
+    setTimeout(() => { if(state === 'playing') pluck(chord.tones[i] * 2, 0.055, 1.1, 'accomp'); }, i * chart.beat * 500));
+  if(combo >= 28) pad(chord.root * 2, chart.beat * 4.2, 0.03);   // high shimmer
 }
 
 /* ---------- drawing ---------- */
-function draw(now){
-  const t = state === 'paused' ? pauseAt - startAt : state === 'playing' ? songTime() : chart ? chart.duration : 0;
-  const prog = chart && state !== 'title' ? Math.max(0, Math.min(1, t / chart.duration)) : 0;
-  // sky: deep night warming toward dawn as the song blooms
-  const sky = ctx.createLinearGradient(0, 0, 0, H);
-  const warm = prog * 0.55 + Math.min(combo, 40) / 40 * 0.2;
+/* static far background cached offscreen (re-rendered only when size or
+   dawn-warmth bucket changes) — big saving on mobile GPUs / software raster */
+let bgCache = null, bgKey = '', vegCache = null, vegCacheKey = '';
+function renderBackground(warm){
+  const c = document.createElement('canvas');
+  c.width = W * DPR; c.height = H * DPR;
+  const b = c.getContext('2d'); b.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const sky = b.createLinearGradient(0, 0, 0, H);
   sky.addColorStop(0, `rgb(${11+warm*40|0},${16+warm*22|0},${38+warm*10|0})`);
   sky.addColorStop(0.65, `rgb(${24+warm*70|0},${28+warm*40|0},${64-warm*8|0})`);
   sky.addColorStop(1, `rgb(${16+warm*60|0},${34+warm*46|0},${40|0})`);
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-  // moon
+  b.fillStyle = sky; b.fillRect(0, 0, W, H);
+  // mountain silhouette
+  b.fillStyle = 'rgba(20,26,58,.92)';
+  b.beginPath(); b.moveTo(0, H*0.8);
+  for(let x = 0; x <= W; x += 30) b.lineTo(x, H*0.8 - Math.abs(Math.sin(x*0.0021+1.3))*H*0.17 - Math.sin(x*0.009)*8);
+  b.lineTo(W, H); b.lineTo(0, H); b.fill();
+  // moon + glow
   const mx = W * 0.82, my = H * 0.16;
-  const glow = ctx.createRadialGradient(mx, my, 4, mx, my, 130);
+  const glow = b.createRadialGradient(mx, my, 4, mx, my, 130);
   glow.addColorStop(0, 'rgba(255,240,200,.85)'); glow.addColorStop(0.25, 'rgba(255,240,200,.22)');
   glow.addColorStop(1, 'rgba(255,240,200,0)');
-  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(mx, my, 130, 0, 6.29); ctx.fill();
-  ctx.fillStyle = '#fdf3d0'; ctx.beginPath(); ctx.arc(mx, my, 30, 0, 6.29); ctx.fill();
-  ctx.fillStyle = 'rgba(210,190,140,.5)';
-  [[-9,-6,6],[10,8,4],[4,-14,3]].forEach(c => { ctx.beginPath(); ctx.arc(mx+c[0], my+c[1], c[2], 0, 6.29); ctx.fill(); });
+  b.fillStyle = glow; b.beginPath(); b.arc(mx, my, 130, 0, 6.29); b.fill();
+  b.fillStyle = '#fdf3d0'; b.beginPath(); b.arc(mx, my, 30, 0, 6.29); b.fill();
+  b.fillStyle = 'rgba(210,190,140,.5)';
+  [[-9,-6,6],[10,8,4],[4,-14,3]].forEach(q => { b.beginPath(); b.arc(mx+q[0], my+q[1], q[2], 0, 6.29); b.fill(); });
   // hills
-  ctx.fillStyle = 'rgba(14,34,36,.85)';
-  ctx.beginPath(); ctx.moveTo(0, H*0.86);
-  for(let x = 0; x <= W; x += 40) ctx.lineTo(x, H*0.86 - Math.sin(x*0.004+2)*26 - Math.sin(x*0.011)*10);
-  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
-  ctx.fillStyle = 'rgba(9,24,26,.95)';
-  ctx.beginPath(); ctx.moveTo(0, H*0.92);
-  for(let x = 0; x <= W; x += 40) ctx.lineTo(x, H*0.92 - Math.sin(x*0.005)*16);
-  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
+  b.fillStyle = 'rgba(14,34,36,.85)';
+  b.beginPath(); b.moveTo(0, H*0.86);
+  for(let x = 0; x <= W; x += 40) b.lineTo(x, H*0.86 - Math.sin(x*0.004+2)*26 - Math.sin(x*0.011)*10);
+  b.lineTo(W, H); b.lineTo(0, H); b.fill();
+  b.fillStyle = 'rgba(9,24,26,.95)';
+  b.beginPath(); b.moveTo(0, H*0.92);
+  for(let x = 0; x <= W; x += 40) b.lineTo(x, H*0.92 - Math.sin(x*0.005)*16);
+  b.lineTo(W, H); b.lineTo(0, H); b.fill();
+  // mist bands
+  b.fillStyle = 'rgba(180,200,255,.055)';
+  for(let i = 0; i < 2; i++){
+    b.beginPath(); b.ellipse(W * (0.3 + i * 0.42), H*(0.8 + i*0.055), W*0.34, H*0.028, 0, 0, 6.29); b.fill();
+  }
+  // far tree line (shorter near centre so lanes stay clear)
+  b.fillStyle = 'rgba(10,28,32,.92)';
+  b.beginPath();
+  for(const tr of farTrees){
+    const tx = tr.x*W, ty = H*0.868 - Math.sin(tx*0.004+2)*26 - Math.sin(tx*0.011)*10, th = tr.h*H, tw = tr.w*W;
+    b.moveTo(tx, ty - th); b.lineTo(tx - tw, ty); b.lineTo(tx + tw, ty); b.closePath();
+    b.rect(tx - 1.5, ty - 3, 3, 6);
+  }
+  b.fill();
+  return c;
+}
+function draw(now){
+  const t = state === 'paused' ? pauseAt - startAt : state === 'playing' ? songTime() : chart ? chart.duration : 0;
+  const prog = chart && state !== 'title' ? Math.max(0, Math.min(1, t / chart.duration)) : 0;
+  const warm = prog * 0.55 + Math.min(combo, 40) / 40 * 0.2;
+  const key = W + 'x' + H + '_' + Math.round(warm * 16);
+  if(key !== bgKey){ bgKey = key; bgCache = renderBackground(warm); }
+  ctx.drawImage(bgCache, 0, 0, W, H);
+  const growth = Math.min(1, combo / 28 + waveLevel * 0.18);   // garden grows with combo + waves
+  // twinkling stars (fade as dawn warms)
+  ctx.fillStyle = '#e8ecff';
+  for(let bucket = 0; bucket < 3; bucket++){
+    ctx.globalAlpha = Math.max(0, (0.3 + bucket * 0.25 + 0.18 * Math.sin(now*0.0016 + bucket * 2.1)) * (1 - warm));
+    ctx.beginPath();
+    for(const st of stars) if(st.bucket === bucket) ctx.rect(st.x*W, st.y*H, st.r * 1.6, st.r * 1.6);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // mid vegetation: bushes, grass tufts, background flowers — scale with
+  // growth; cached offscreen per growth bucket (sway lives in fg grass,
+  // fireflies, petals and flowers, so freezing this layer is invisible)
+  const veg = 1 + growth * 0.45;
+  const vegKey = W + 'x' + H + '_' + Math.round(growth * 8) + '_' + (combo >= 8 || waveLevel > 0 ? 1 : 0);
+  if(vegKey !== vegCacheKey){
+    vegCacheKey = vegKey;
+    const c = document.createElement('canvas');
+    c.width = W * DPR; c.height = H * DPR;
+    const b = c.getContext('2d'); b.setTransform(DPR, 0, 0, DPR, 0, 0);
+    b.fillStyle = 'rgba(16,48,40,.88)'; b.beginPath();
+    for(const bush of bushes){
+      const bx = bush.x*W, by = bush.y*H, br = bush.r*W*0.5*veg;
+      for(let k = -1; k <= 1; k++){ b.moveTo(bx + k*br*0.75 + br, by); b.arc(bx + k*br*0.75, by, br*(k===0?1:0.72), 0, 6.29); }
+    }
+    b.fill();
+    b.fillStyle = `rgba(159,232,192,${0.1 + growth*0.22})`; b.beginPath();
+    for(const bush of bushes){ const bx = bush.x*W, by = bush.y*H, br = bush.r*W*0.5*veg;
+      b.moveTo(bx - br*0.14, by - br*0.45); b.arc(bx - br*0.3, by - br*0.45, br*0.16, 0, 6.29); }
+    b.fill();
+    b.strokeStyle = 'rgba(90,170,120,.75)'; b.lineWidth = 1.6; b.beginPath();
+    for(const g of grassTufts){
+      const gx = g.x*W, gy = g.y*H, gh = g.h*H*veg;
+      for(let k = -1; k <= 1; k++){ b.moveTo(gx + k*3, gy); b.quadraticCurveTo(gx + k*4, gy - gh*0.6, gx + k*6, gy - gh); }
+    }
+    b.stroke();
+    b.globalAlpha = (combo >= 8 || waveLevel > 0) ? 0.62 : 0.16;
+    for(let ci = 0; ci < 4; ci++){
+      b.fillStyle = LANE_COLORS[ci]; b.beginPath();
+      for(const bf of bgFlowers) if(bf.ci === ci){ b.moveTo(bf.x*W + bf.r*veg, bf.y*H); b.arc(bf.x*W, bf.y*H, bf.r * veg, 0, 6.29); }
+      b.fill();
+    }
+    vegCache = c;
+  }
+  ctx.drawImage(vegCache, 0, 0, W, H);
+  // stone lanterns flanking the garden, breathing with the beat
+  const beatPh0 = chart && (state === 'playing' || state === 'paused') ? (((t / chart.beat) % 1) + 1) % 1 : 0.5;
+  for(const lx of [W*0.07, W*0.93]){
+    const ly = H*0.86, pulse = 1 - beatPh0;
+    ctx.fillStyle = 'rgba(255,201,120,.13)'; ctx.beginPath(); ctx.arc(lx, ly - 46, 38 + pulse*14, 0, 6.29); ctx.fill();
+    ctx.fillStyle = 'rgba(38,44,66,.95)';
+    ctx.fillRect(lx - 3, ly - 34, 6, 34); ctx.fillRect(lx - 13, ly - 58, 26, 5); ctx.fillRect(lx - 10, ly - 2, 20, 4);
+    ctx.fillStyle = `rgba(255,217,138,${0.75 + pulse*0.25})`;
+    ctx.fillRect(lx - 8, ly - 53, 16, 17);
+  }
   // fireflies
-  for(const f of fireflies){
-    const fx = (f.x + Math.sin(now*0.0002*f.s + f.p)*0.02) * W;
-    const fy = (f.y*0.75 + Math.cos(now*0.0003*f.s + f.p)*0.02) * H;
-    const a = 0.25 + 0.55 * (0.5 + 0.5*Math.sin(now*0.002*f.s + f.p*3));
-    ctx.fillStyle = `rgba(255,226,150,${a})`;
-    ctx.beginPath(); ctx.arc(fx, fy, 2.1, 0, 6.29); ctx.fill();
+  const ffCount = Math.floor(16 + growth * 30);
+  const ffPos = [];
+  for(let fi = 0; fi < ffCount; fi++){ const f = fireflies[fi];
+    ffPos.push([(f.x + Math.sin(now*0.0002*f.s + f.p)*0.02) * W,
+                (f.y*0.75 + Math.cos(now*0.0003*f.s + f.p)*0.02) * H,
+                0.5 + 0.5*Math.sin(now*0.002*f.s + f.p*3)]);
+  }
+  ctx.fillStyle = 'rgba(255,226,150,.13)'; ctx.beginPath();
+  for(const q of ffPos){ ctx.moveTo(q[0] + 6, q[1]); ctx.arc(q[0], q[1], 6, 0, 6.29); }
+  ctx.fill();
+  for(let bucket = 0; bucket < 2; bucket++){
+    ctx.fillStyle = bucket ? 'rgba(255,226,150,.85)' : 'rgba(255,226,150,.35)';
+    ctx.beginPath();
+    for(const q of ffPos) if((q[2] > 0.5) === !!bucket){ ctx.moveTo(q[0] + 2.1, q[1]); ctx.arc(q[0], q[1], 2.1, 0, 6.29); }
+    ctx.fill();
   }
   // lanes
   if(state === 'playing' || state === 'paused'){
     for(let i = 0; i < 4; i++){
       const x = laneX(i);
       laneFlash[i] = Math.max(0, laneFlash[i] - 0.06);
-      const g = ctx.createLinearGradient(0, H*0.1, 0, hitY());
-      g.addColorStop(0, 'rgba(255,255,255,0)');
-      g.addColorStop(1, LANE_COLORS[i] + (laneFlash[i] > 0.1 ? '55' : '22'));
-      ctx.fillStyle = g;
+      ctx.fillStyle = LANE_COLORS[i] + (laneFlash[i] > 0.1 ? '3d' : '1a');
       const laneW = Math.min(68, Math.min(120, W * 0.16) * 0.92);
       ctx.fillRect(x - laneW/2, H*0.08, laneW, hitY() - H*0.08);
       // receptor ring, pulsing on the beat
@@ -391,6 +539,23 @@ function draw(now){
       ctx.font = '15px Georgia'; ctx.textAlign = 'center';
       ctx.fillText('DFJK'[i], x, hitY() + 52);
     }
+    // beat feedback: expanding ground ring each beat + hit-line glow
+    const beatIdxNow = Math.floor(t / chart.beat);
+    if(state === 'playing' && beatIdxNow !== lastBeatDrawn && beatIdxNow >= 0){
+      lastBeatDrawn = beatIdxNow;
+      beatRings.push({born: now, strong: beatIdxNow % 4 === 0});
+      if(beatRings.length > 6) beatRings.shift();
+    }
+    beatRings = beatRings.filter(r => now - r.born < 900);
+    for(const r of beatRings){
+      const age = (now - r.born) / 900;
+      ctx.strokeStyle = `rgba(255,217,138,${(r.strong ? 0.34 : 0.18) * (1 - age)})`;
+      ctx.lineWidth = r.strong ? 2.4 : 1.6;
+      ctx.beginPath(); ctx.ellipse(W/2, hitY(), 40 + age * W * 0.34, 12 + age * H * 0.075, 0, 0, 6.29); ctx.stroke();
+    }
+    const bp = (((t / chart.beat) % 1) + 1) % 1;
+    ctx.fillStyle = `rgba(255,217,138,${0.05 + (1-bp)*0.09})`;
+    ctx.fillRect(laneX(0) - 60, hitY() - 3, laneX(3) - laneX(0) + 120, 6);
     // falling seeds
     const fall = DIFFS[diff].fall;
     for(const n of chart.notes){
@@ -401,48 +566,120 @@ function draw(now){
       const x = laneX(n.lane);
       const near = Math.max(0, 1 - Math.abs(dt) / 0.35);
       ctx.save(); ctx.translate(x, y);
-      ctx.shadowColor = LANE_COLORS[n.lane]; ctx.shadowBlur = 14 + near * 22;
+      ctx.globalAlpha = 0.16 + near * 0.22; ctx.fillStyle = LANE_COLORS[n.lane];
+      ctx.beginPath(); ctx.arc(0, 0, 24 + near * 12, 0, 6.29); ctx.fill();
+      ctx.globalAlpha = 1;
       ctx.fillStyle = LANE_COLORS[n.lane];
       // teardrop seed
       ctx.beginPath();
       ctx.moveTo(0, -20); ctx.quadraticCurveTo(14, -2, 11, 10);
       ctx.quadraticCurveTo(7, 20, 0, 20); ctx.quadraticCurveTo(-7, 20, -11, 10);
       ctx.quadraticCurveTo(-14, -2, 0, -20); ctx.fill();
-      if(n.echo){ ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.arc(0, 0, 24 + Math.sin(now*0.008)*3, 0, 6.29); ctx.stroke(); }
-      ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,.85)';
+      if(n.echo){
+        const hot = echoChain === 1;   // catching this one fires the Bloom Wave
+        ctx.strokeStyle = hot ? '#ffd98a' : 'rgba(255,255,255,.8)'; ctx.lineWidth = hot ? 2.4 : 1.6;
+        ctx.beginPath(); ctx.arc(0, 0, 24 + Math.sin(now*0.008)*3, 0, 6.29); ctx.stroke();
+        if(hot){ ctx.strokeStyle = 'rgba(255,179,200,.75)'; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.arc(0, 0, 31 + Math.sin(now*0.008+1)*3, 0, 6.29); ctx.stroke(); } }
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
       ctx.beginPath(); ctx.arc(-3.5, 2, 3.4, 0, 6.29); ctx.fill();
       ctx.restore();
     }
   }
-  // flowers
+  // flowers (stems batched into one stroke)
+  ctx.strokeStyle = 'rgba(110,200,140,.9)'; ctx.lineWidth = 2.4; ctx.beginPath();
   for(const fl of flowers){
-    const age = Math.min(1, (now - fl.born) / 650);
+    const age0 = Math.max(0, Math.min(1, (now - fl.born) / 650));
+    const stemH0 = 44 * fl.size * (1 - Math.pow(1 - age0, 3));
+    const sway0 = Math.sin(now*0.0012 + fl.sway) * 4;
+    ctx.moveTo(fl.x, fl.y);
+    ctx.quadraticCurveTo(fl.x + sway0*0.4, fl.y - stemH0*0.6, fl.x + sway0, fl.y - stemH0);
+  }
+  ctx.stroke();
+  const flowerCentres = [];
+  for(const fl of flowers){
+    const age = Math.max(0, Math.min(1, (now - fl.born) / 650));
     const ease = 1 - Math.pow(1 - age, 3);
     const sway = Math.sin(now*0.0012 + fl.sway) * 4;
     const stemH = 44 * fl.size * ease;
-    ctx.strokeStyle = 'rgba(110,200,140,.9)'; ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.moveTo(fl.x, fl.y);
-    ctx.quadraticCurveTo(fl.x + sway*0.4, fl.y - stemH*0.6, fl.x + sway, fl.y - stemH); ctx.stroke();
     const cx = fl.x + sway, cy = fl.y - stemH, pr = 11 * fl.size * ease;
-    ctx.fillStyle = fl.color;
-    for(let p = 0; p < 6; p++){
-      const a = p * 1.047 + fl.sway;
-      ctx.beginPath();
-      ctx.ellipse(cx + Math.cos(a)*pr*0.85, cy + Math.sin(a)*pr*0.85, pr*0.72, pr*0.42, a, 0, 6.29);
-      ctx.fill();
+    const petals = 6 + waveLevel + (fl.chain ? 2 : 0);
+    if(fl.chain){   // outer petal ring marks chain blooms (petal count grows for all with waveLevel)
+      ctx.globalAlpha = 0.5; ctx.fillStyle = fl.color; ctx.beginPath();
+      for(let p = 0; p < petals; p++){
+        const a = p * 6.283 / petals + fl.sway + 0.31;
+        const ex = cx + Math.cos(a)*pr*1.35, ey = cy + Math.sin(a)*pr*1.35;
+        ctx.moveTo(ex + Math.cos(a)*pr*0.55, ey + Math.sin(a)*pr*0.55);
+        ctx.ellipse(ex, ey, pr*0.55, pr*0.3, a, 0, 6.29);
+      }
+      ctx.fill(); ctx.globalAlpha = 1;
     }
-    ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.arc(cx, cy, pr*0.42, 0, 6.29); ctx.fill();
+    ctx.fillStyle = fl.color; ctx.beginPath();
+    for(let p = 0; p < petals; p++){
+      const a = p * 6.283 / petals + fl.sway;
+      const ex = cx + Math.cos(a)*pr*0.85, ey = cy + Math.sin(a)*pr*0.85;
+      ctx.moveTo(ex + Math.cos(a)*pr*0.72, ey + Math.sin(a)*pr*0.72);
+      ctx.ellipse(ex, ey, pr*0.72, pr*0.42, a, 0, 6.29);
+    }
+    ctx.fill();
+    flowerCentres.push([cx, cy, pr*0.42]);
   }
+  ctx.fillStyle = '#fff3c4'; ctx.beginPath();
+  for(const q of flowerCentres){ ctx.moveTo(q[0] + q[2], q[1]); ctx.arc(q[0], q[1], q[2], 0, 6.29); }
+  ctx.fill();
   // particles
   particles = particles.filter(p => p.life < p.max);
-  for(const p of particles){
-    p.life += 1/60; p.x += p.vx/60; p.y += p.vy/60; p.vy += 190/60;
-    ctx.globalAlpha = Math.max(0, 1 - p.life / p.max);
-    ctx.fillStyle = p.color;
-    ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, 6.29); ctx.fill();
+  for(const p of particles){ p.life += 1/60; p.x += p.vx/60; p.y += p.vy/60; p.vy += 190/60; }
+  ctx.globalAlpha = 0.85;
+  for(const col of LANE_COLORS){
+    ctx.fillStyle = col; ctx.beginPath();
+    for(const p of particles) if(p.color === col){
+      const r = 3 * Math.max(0.2, 1 - p.life / p.max);
+      ctx.moveTo(p.x + r, p.y); ctx.arc(p.x, p.y, r, 0, 6.29);
+    }
+    ctx.fill();
   }
   ctx.globalAlpha = 1;
+  // ambient drifting petals (denser as the garden grows)
+  if(ambientPetals.length < 8 + growth * 18 && Math.random() < 0.08)
+    ambientPetals.push({x:Math.random()*W, y:-12, vy:14+Math.random()*22, ph:Math.random()*6.28, c:LANE_COLORS[Math.floor(Math.random()*4)]});
+  ambientPetals = ambientPetals.filter(pt => pt.y < H + 16);
+  for(const pt of ambientPetals){ pt.y += pt.vy/60; pt.x += Math.sin(now*0.001 + pt.ph) * 0.7; }
+  ctx.globalAlpha = 0.4;
+  for(const col of LANE_COLORS){
+    ctx.fillStyle = col; ctx.beginPath();
+    for(const pt of ambientPetals) if(pt.c === col){
+      const rot = Math.sin(now*0.002 + pt.ph);
+      ctx.moveTo(pt.x + Math.cos(rot)*5, pt.y + Math.sin(rot)*5);
+      ctx.ellipse(pt.x, pt.y, 5, 2.6, rot, 0, 6.29);
+    }
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // Bloom Wave pulse sweeping the garden
+  if(wavePulseAt && now - wavePulseAt < 1400){
+    const age = (now - wavePulseAt) / 1400;
+    ctx.strokeStyle = `rgba(255,179,200,${0.55 * (1 - age)})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(W/2, H*0.9, 60 + age * W * 0.55, 18 + age * H * 0.16, 0, 0, 6.29); ctx.stroke();
+    ctx.strokeStyle = `rgba(159,232,192,${0.4 * (1 - age)})`;
+    ctx.beginPath(); ctx.ellipse(W/2, H*0.9, 30 + age * W * 0.4, 12 + age * H * 0.11, 0, 0, 6.29); ctx.stroke();
+  }
+  // foreground silhouette grass + corner leaves (bottom edge only, clear of lanes/labels)
+  ctx.strokeStyle = 'rgba(6,18,20,.92)'; ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  for(const b of fgBlades){
+    const bx = b.x*W, bh = b.h*H*veg, sw = Math.sin(now*0.0013 + b.ph) * 5;
+    ctx.moveTo(bx, H + 2);
+    ctx.quadraticCurveTo(bx + b.lean*W*0.4 + sw*0.4, H - bh*0.6, bx + b.lean*W + sw, H - bh);
+  }
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(8,26,26,.85)'; ctx.beginPath();
+  for(const side of [0, 1]) for(let i = 0; i < 5; i++){
+    const lx = side ? W - i*16 : i*16, ly = H - 8 - i*13, rot = side ? -0.6 : 0.6;
+    ctx.moveTo(lx + Math.cos(rot)*(34 - i*3), ly + Math.sin(rot)*(34 - i*3));
+    ctx.ellipse(lx, ly, 34 - i*3, 11, rot, 0, 6.29);
+  }
+  ctx.fill();
   if(state === 'paused'){
     ctx.fillStyle = 'rgba(8,10,28,.55)'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#f4ecd8'; ctx.font = '34px Georgia'; ctx.textAlign = 'center';
@@ -453,20 +690,29 @@ function draw(now){
   if(j.style.opacity > 0) j.style.opacity = Math.max(0, 1 - (now - judgeT) / 620);
 }
 function frame(now){
+  requestAnimationFrame(frame);   // schedule first: a draw error must not kill the loop
   if(state === 'playing'){
     const t = songTime();
     accompaniment(t);
     for(const n of chart.notes){
       if(!n.judged && t - n.time > 0.16){
         n.judged = true; misses++; combo = 0;
-        showJudge('Miss', 'rgba(255,150,150,.9)'); updateHud();
+        if(n.echo && echoChain > 0){ echoChain = 0; showJudge('Echo lost', '#a8c8ff'); }
+        else showJudge('Miss', 'rgba(255,150,150,.9)');
+        updateHud();
+      }
+      if(!echoHintShown && n.echo && n.time - t < DIFFS[diff].fall && n.time > t){
+        echoHintShown = true;
+        const hint = $('hint');
+        hint.textContent = 'a ringed echo — catch it, then the next echo, for a Bloom Wave';
+        hint.style.opacity = 1;
+        setTimeout(() => { hint.style.opacity = 0; }, 4500);
       }
       if(n.time > t + 0.3) break;
     }
     if(t > chart.duration) endGame();
   }
   draw(now);
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
@@ -492,7 +738,7 @@ document.querySelectorAll('.diffs button').forEach(b => b.addEventListener('clic
 }));
 function toggleMute(){
   muted = !muted;
-  if(master) master.gain.value = muted ? 0 : 0.85;
+  if(master) master.gain.value = muted ? 0 : MASTER_GAIN;
   $('muteBtn').textContent = muted ? 'Unmute' : 'Mute';
   showJudge(muted ? 'Muted' : 'Sound on', '#f4ecd8');
 }
