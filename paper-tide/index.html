@@ -54,19 +54,21 @@ button{pointer-events:auto;font:inherit;cursor:pointer;transition:all .25s}
 .ghost{font-size:11px;letter-spacing:.3em;text-indent:.3em;text-transform:uppercase;padding:9px 18px 9px 21px;border-radius:999px;
  border:1px solid rgba(244,234,210,.38);background:rgba(4,26,38,.55);color:rgba(247,239,219,.92)}
 .ghost:hover{background:rgba(20,70,88,.6);border-color:rgba(255,227,174,.7)}
-#hint{position:absolute;bottom:58px;left:0;right:0;text-align:center;font-size:12px;letter-spacing:.24em;text-transform:uppercase;
- pointer-events:none;text-shadow:0 2px 12px #000;opacity:0;transition:opacity .8s;padding:0 18px;color:rgba(226,244,240,.9);z-index:4}
-#toast{position:absolute;bottom:30px;left:0;right:0;text-align:center;font-size:18px;font-style:italic;letter-spacing:.06em;
- pointer-events:none;text-shadow:0 2px 16px #000,0 0 34px rgba(255,205,120,.35);opacity:0;transform:translateY(8px);
- transition:opacity .7s,transform .7s;padding:0 18px;color:#ffedc4;z-index:4}
-#toast.show{opacity:1;transform:translateY(0)}
+#hint{position:absolute;bottom:68px;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;text-align:center;font-size:12px;letter-spacing:.24em;text-transform:uppercase;
+ pointer-events:none;text-shadow:0 2px 12px #000;opacity:0;transition:opacity .8s;padding:7px 18px;color:rgba(226,244,240,.94);z-index:4;
+ border-radius:999px;background:rgba(3,22,32,.40);border:1px solid rgba(244,234,210,.14)}
+#toast{position:absolute;bottom:24px;left:50%;width:max-content;max-width:92vw;text-align:center;font-size:18px;font-style:italic;letter-spacing:.06em;
+ pointer-events:none;text-shadow:0 2px 16px #000,0 0 34px rgba(255,205,120,.35);opacity:0;transform:translate(-50%,8px);
+ transition:opacity .7s,transform .7s;padding:7px 20px;color:#ffedc4;z-index:4;
+ border-radius:999px;background:rgba(3,22,32,.44);border:1px solid rgba(255,227,174,.18)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
 @media(max-width:560px){
  .hud{padding:14px 16px}.brand{font-size:11px;letter-spacing:.4em}
  #beads{gap:5px}#beads i{width:6px;height:6px}
  #time{font-size:27px}
  .card{padding:30px 24px 26px;border-radius:24px}
  .card p{font-size:15px}.how{gap:7px}.how div{font-size:11px}
- #toast{bottom:96px;font-size:16px}#hint{bottom:66px;font-size:10.5px;line-height:1.9}
+ #toast{bottom:92px;font-size:16px}#hint{bottom:66px;font-size:10.5px;line-height:1.9}
 }
 
 /* ---- v4 poster finish ---- */
@@ -96,7 +98,7 @@ button{pointer-events:auto;font:inherit;cursor:pointer;transition:all .25s}
 @media(max-width:560px){
  .card:before{inset:7px;border-radius:18px}
  .stats b{font-size:25px}
- #hint{bottom:112px}
+ #hint{bottom:140px}
 }
 
 .lede{font-size:19px!important;line-height:1.6!important}
@@ -110,10 +112,11 @@ button{pointer-events:auto;font:inherit;cursor:pointer;transition:all .25s}
 .btnRow{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
 #saveChart{display:none}
 #demoCap{position:absolute;right:34px;bottom:30px;z-index:5;text-align:right;pointer-events:none;
- font-size:13px;font-style:italic;letter-spacing:.08em;color:rgba(255,237,196,.92);
+ font-size:14.5px;font-style:italic;letter-spacing:.08em;color:rgba(255,237,196,.96);
  text-shadow:0 2px 14px #000;opacity:0;transition:opacity 1.2s;max-width:300px;line-height:1.7}
 #demoCap.show{opacity:1}
-#panel.center .card{padding:26px 40px 22px}
+#panel.center .card{padding:26px 40px 22px;animation:cardIn .75s cubic-bezier(.2,.8,.25,1) both}
+@keyframes cardIn{from{opacity:0;transform:translateY(16px) scale(.985)}to{opacity:1;transform:none}}
 #panel.center .card h1{font-size:clamp(38px,6.4vw,54px);margin-bottom:8px}
 #panel.center .card p{margin-bottom:10px}
 #panel.center .stats{margin-bottom:12px}
@@ -124,11 +127,12 @@ button{pointer-events:auto;font:inherit;cursor:pointer;transition:all .25s}
  #panel.center{align-items:center;padding:0}
  .card{width:calc(100vw - 28px);max-height:66vh}
  #panel.center .card{max-height:94vh}
- #demoCap{display:none}.lede{font-size:16.5px!important}}
+ #demoCap{right:0;left:0;bottom:auto;top:16px;text-align:center;font-size:13.5px;padding:0 18px}
+ .lede{font-size:16.5px!important}}
 @media (prefers-reduced-motion: reduce){
  *,*::before,*::after{animation:none!important;transition:none!important}
  #start:hover{transform:none}
- #toast{transform:none}
+ #toast{transform:translate(-50%,0)}
 }
 </style></head><body>
 <div id="wrap"><canvas id="c"></canvas>
@@ -181,13 +185,13 @@ function makeWorld(seed,W,H){
   const rnd=mulberry32(seed), u=Math.min(W,H)/100;
   const shells=[],rocks=[],pools=[],isles=[];
   for(let i=0;i<12;i++){const a=i/12*TAU+rnd()*.5,r=(24+rnd()*20)*u;
-    shells.push({x:clamp(W/2+Math.cos(a)*r*1.25,44,W-44),y:clamp(H/2+Math.sin(a)*r,64,H-44),taken:false,ph:rnd()*TAU});}
+    shells.push({x:clamp(W/2+Math.cos(a)*r*1.25,44,W-44),y:clamp(H/2+Math.sin(a)*r,H*.24,H-44),taken:false,ph:rnd()*TAU});}
   for(let i=0;i<9;i++){let x,y,tries=0;
-    do{x=(8+rnd()*84)/100*W;y=(12+rnd()*76)/100*H;tries++}
+    do{x=(8+rnd()*84)/100*W;y=(24+rnd()*64)/100*H;tries++}
     while(tries<60&&(dist2(x,y,W/2,H/2)<(16*u)**2||shells.some(sh=>dist2(x,y,sh.x,sh.y)<(11*u)**2)));
     rocks.push({x,y,r:(2.2+rnd()*2.4)*u,rot:rnd()*TAU});}
   for(let i=0;i<3;i++){let x,y,tries=0;
-    do{x=(18+rnd()*64)/100*W;y=(20+rnd()*60)/100*H;tries++}
+    do{x=(18+rnd()*64)/100*W;y=(25+rnd()*55)/100*H;tries++}
     while(tries<60&&(dist2(x,y,W/2,H/2)<(20*u)**2||shells.some(sh=>dist2(x,y,sh.x,sh.y)<(15*u)**2)));
     pools.push({x,y,r:9*u,dir:i%2?1:-1});}
   for(let i=0;i<5;i++){let x,y,tries=0;
@@ -599,9 +603,9 @@ function buildDecor(){
       g.addColorStop(1,'rgba(212,238,234,0)');
       b.save();b.translate(x,y);b.scale(1,.12);b.translate(-x,-y);
       b.fillStyle=g;b.beginPath();b.arc(x,y,rw,0,TAU);b.fill();b.restore();}};
-  ridge(horizon*.94,H*.125,11,'rgba(104,152,162,A)','rgba(62,110,124,A)',.25);
+  ridge(horizon*.94,H*.125,11,'rgba(86,136,148,A)','rgba(50,98,114,A)',.15);
   mistBand(horizon*.86,.065,12);
-  ridge(horizon*1.0,H*.098,23,'rgba(84,138,150,A)','rgba(44,96,112,A)',.5);
+  ridge(horizon*1.0,H*.098,23,'rgba(70,124,138,A)','rgba(38,86,102,A)',.35);
   mistBand(horizon*.95,.08,14);
   ridge(horizon*1.07,H*.072,37,'rgba(40,94,108,A)','rgba(18,58,74,A)',.8);
   mistBand(horizon*1.04,.07,10);
@@ -678,16 +682,16 @@ function buildSprites(){
   const x=c.getContext('2d'),cx=S/2,cy=S/2,R=S*.46,rnd=mulberry32(4242);
   x.save();x.translate(cx,cy);x.scale(1,.84);x.translate(-cx,-cy);
   const fg=x.createRadialGradient(cx,cy,2,cx,cy,R);
-  fg.addColorStop(0,'rgba(2,20,32,.62)');fg.addColorStop(.30,'rgba(5,38,52,.48)');
-  fg.addColorStop(.62,'rgba(9,54,68,.24)');fg.addColorStop(1,'rgba(7,42,56,0)');
+  fg.addColorStop(0,'rgba(2,18,30,.70)');fg.addColorStop(.30,'rgba(5,36,50,.52)');
+  fg.addColorStop(.62,'rgba(9,52,66,.18)');fg.addColorStop(1,'rgba(7,42,56,0)');
   x.fillStyle=fg;x.beginPath();x.arc(cx,cy,R,0,TAU);x.fill();
-  for(let ring=0;ring<7;ring++){
-    const fr=1-ring*.125,rr=R*fr;
+  for(let ring=0;ring<5;ring++){
+    const fr=1-ring*.16,rr=R*fr;
     x.lineCap='round';
-    for(let k=0;k<5;k++){
-      const a0=rnd()*TAU,len=.5+rnd()*1.15;
-      x.strokeStyle='rgba(205,240,234,'+(.028+ring*.016+rnd()*.03).toFixed(3)+')';
-      x.lineWidth=5.5-ring*.55+rnd()*2;
+    for(let k=0;k<4;k++){
+      const a0=rnd()*TAU,len=.32+rnd()*.75;
+      x.strokeStyle='rgba(205,240,234,'+(.016+ring*.011+rnd()*.02).toFixed(3)+')';
+      x.lineWidth=8-ring*1.1+rnd()*3;
       x.beginPath();
       for(let q=0;q<=16;q++){const a=a0+len*q/16;
         const rad=rr*(1+.045*Math.sin(a*5+ring*2.1)+.03*Math.sin(a*11+ring));
@@ -695,16 +699,16 @@ function buildSprites(){
         q===0?x.moveTo(px,py):x.lineTo(px,py);}
       x.stroke();}}
   // tangential foam streaks, shorter + brighter toward throat
-  for(let i=0;i<90;i++){
+  for(let i=0;i<66;i++){
     const fr=.16+Math.pow(rnd(),.7)*.82,a=rnd()*TAU,rr=R*fr;
     const len=.16+rnd()*.34*(1.15-fr);
-    x.strokeStyle='rgba(228,248,244,'+(.14+rnd()*.26*(1.1-fr)).toFixed(3)+')';
+    x.strokeStyle='rgba(228,248,244,'+(.10+rnd()*.20*(1.1-fr)).toFixed(3)+')';
     x.lineWidth=.9+rnd()*1.9;x.lineCap='round';x.beginPath();
     for(let q=0;q<=8;q++){const aa=a+len*q/8;
       const px=cx+Math.cos(aa)*rr,py=cy+Math.sin(aa)*rr;
       q===0?x.moveTo(px,py):x.lineTo(px,py);}
     x.stroke();}
-  for(let i=0;i<130;i++){const fr=.1+Math.pow(rnd(),.8)*.9,a=rnd()*TAU;
+  for(let i=0;i<88;i++){const fr=.1+Math.pow(rnd(),.8)*.9,a=rnd()*TAU;
     x.fillStyle='rgba(235,250,246,'+(.12+rnd()*.4*(1.05-fr)).toFixed(3)+')';
     x.beginPath();x.arc(cx+Math.cos(a)*R*fr,cy+Math.sin(a)*R*fr,.7+rnd()*2.1*(1.1-fr),0,TAU);x.fill();}
   x.fillStyle='rgba(2,16,26,.42)';x.beginPath();x.arc(cx,cy,R*.075,0,TAU);x.fill();
@@ -872,6 +876,24 @@ function makeAudio(ctx){
     curve[i]=a<.65?x:Math.sign(x)*(.65+.27*Math.tanh((a-.65)/.27));}
   clip.curve=curve;clip.oversample='2x';
   master.connect(comp);comp.connect(clip);clip.connect(ctx.destination);
+  /* v8 hall: a short generated impulse (1.9s, darkened) as a send
+     for plucks / pad / birds only — sea, thud and whoosh stay dry
+     so the water never turns to mush. Wet is deliberately modest;
+     the soft-clip ceiling above still bounds every stack. */
+  const verb=ctx.createConvolver();
+  {const irLen=Math.floor(ctx.sampleRate*1.9);
+   const ir=ctx.createBuffer(2,irLen,ctx.sampleRate);
+   for(let ch=0;ch<2;ch++){const dd=ir.getChannelData(ch);let lp=0;
+     for(let i=0;i<irLen;i++){const u=i/irLen;
+       lp=lp*.72+(Math.random()*2-1)*.28;
+       dd[i]=lp*Math.pow(1-u,2.7)*.9;}}
+   verb.buffer=ir;}
+  const verbF=ctx.createBiquadFilter();verbF.type='lowpass';verbF.frequency.value=2600;
+  const verbG=ctx.createGain();verbG.gain.value=.20;
+  const verbIn=ctx.createGain();verbIn.gain.value=1;
+  verbIn.connect(verb);verb.connect(verbF);verbF.connect(verbG);verbG.connect(master);
+  function send(node,amt){if(!amt)return;const sg=ctx.createGain();
+    sg.gain.value=amt;node.connect(sg);sg.connect(verbIn);}
   const len=ctx.sampleRate*2,buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0);
   let v=0;for(let i=0;i<len;i++){v=v*.98+(Math.random()*2-1)*.02;d[i]=v*8;}
   const src=ctx.createBufferSource();src.buffer=buf;src.loop=true;
@@ -913,7 +935,7 @@ function makeAudio(ctx){
       g.gain.exponentialRampToValueAtTime(.0001,t0+.18);
       let out=g;
       if(ctx.createStereoPanner){const pn=ctx.createStereoPanner();pn.pan.value=pan;g.connect(pn);out=pn;}
-      o.connect(g);out.connect(master);o.start(t0);o.stop(t0+.2);}}
+      o.connect(g);out.connect(master);send(out,.55);o.start(t0);o.stop(t0+.2);}}
   let seaBase=.07;
   function duck(when){
     sea.gain.cancelScheduledValues(when);
@@ -928,7 +950,7 @@ function makeAudio(ctx){
   /* memory pad: Cadd9 chord that grows with every shell */
   const padGain=ctx.createGain();padGain.gain.value=0;
   const padF=ctx.createBiquadFilter();padF.type='lowpass';padF.frequency.value=820;
-  padF.connect(padGain);padGain.connect(master);
+  padF.connect(padGain);padGain.connect(master);send(padGain,.5);
   const padOscs=CHORDS[0].map((fr,i)=>{
     const o=ctx.createOscillator();o.type=i<2?'sine':'triangle';
     o.frequency.value=fr;o.detune.value=(i-2)*3.5;
@@ -962,8 +984,8 @@ function makeAudio(ctx){
     g.gain.exponentialRampToValueAtTime(.0001,when+dur);
     o.connect(g);o2.connect(g2);g2.connect(g);
     if(pan&&ctx.createStereoPanner){const pn=ctx.createStereoPanner();
-      pn.pan.value=clamp(pan,-.8,.8);g.connect(pn);pn.connect(master);}
-    else g.connect(master);
+      pn.pan.value=clamp(pan,-.8,.8);g.connect(pn);pn.connect(master);send(pn,.38);}
+    else{g.connect(master);send(g,.38);}
     o.start(when);o2.start(when);o.stop(when+dur);o2.stop(when+dur);}
   function thud(when=ctx.currentTime){
     const o=ctx.createOscillator(),g=ctx.createGain();
@@ -1011,7 +1033,7 @@ function makeAudio(ctx){
     setPad(.14,when,1);
     [4,3,2,0].forEach((n,i)=>pluck(NOTES[n]/2,.15,2.0,when+i*.30,0));
     pluck(110,.07,3.0,when+1.25,0);}
-  return{master,comp,clip,sea,duck,pluck,thud,shell,whoosh,setPad,setSea,padGain,
+  return{master,comp,clip,sea,duck,pluck,thud,shell,whoosh,setPad,setSea,padGain,verbG,
     setWind,setRumble,bird,victory,lose,foam,windG,rumG};
 }
 let AC=null,AU=null;
@@ -1040,11 +1062,14 @@ function newGame(){
   boat={x:W/2,y:H/2,vx:0,vy:0,ang:-Math.PI/2};
   strokes=[];parts=[];wake=[];rings=[];flyers=[];pathPts=[];pathT=0;ceremony=null;touchTaught=false;
   pulse=0;fadeT=1;t=0;timeLeft=90;got=0;score=0;hull=3;invuln=0;paused=false;
-  if(AU){AU.setPad(0,AC?AC.currentTime:0,0);AU.setWind(0);AU.setRumble(0);}
+  if(AU){AU.setPad(0,AC?AC.currentTime:0,0);AU.setWind(0);AU.setRumble(0);
+    if(AC&&!muted){const t0=AC.currentTime+.06; /* quiet opening: first breath of the motif */
+      AU.pluck(NOTES[0],.085,2.6,t0,-.18);AU.pluck(NOTES[2],.065,2.4,t0+.30,0);
+      AU.pluck(NOTES[4],.055,2.2,t0+.62,.18);AU.setPad(.14,t0,0);}}
   state='play';$('panel').style.display='none';$('panel').classList.remove('center');
   $('demoCap').classList.remove('show');setChrome(true);$('saveChart').style.display='none';
   document.querySelector('.chips').style.display='';document.querySelector('.keys').style.display='';$('pauseBtn').textContent='Pause';updateHud();
-  toast('You cannot touch her — paint her a road');
+  toast('She follows where your hand has been');
   const hint=$('hint');
   hint.textContent='Drag on the water · gentle drifts · firm sails · paint back to brake';
   hint.style.opacity=.92;
@@ -1663,13 +1688,13 @@ function draw(){
       const cx3=gx*W,cy3=gy*H,base=Math.min(W,H)*(.13+gi*.025);
       for(let ring=0;ring<3;ring++){const rr=base*(.55+ring*.42);
         const a0=t*gd*(.05+wake2*.11)+ring*.9+gi*2.1;
-        ctx.strokeStyle='rgba(190,232,224,'+(.030+wake2*.105-ring*.012).toFixed(3)+')';
-        ctx.lineWidth=1.4-ring*.25;ctx.beginPath();
+        ctx.strokeStyle='rgba(190,232,224,'+(.016+wake2*.062-ring*.007).toFixed(3)+')';
+        ctx.lineWidth=1.15-ring*.2;ctx.beginPath();
         ctx.ellipse(cx3,cy3,rr,rr*.62,0,a0,a0+2.4+wake2*1.6);ctx.stroke();
         const ea=a0+2.4+wake2*1.6;
-        ctx.fillStyle='rgba(255,230,180,'+(.10+wake2*.30).toFixed(3)+')';
+        ctx.fillStyle='rgba(255,230,180,'+(.05+wake2*.18).toFixed(3)+')';
         ctx.beginPath();
-        ctx.arc(cx3+Math.cos(ea)*rr,cy3+Math.sin(ea)*rr*.62,1.6,0,TAU);ctx.fill();}}}}
+        ctx.arc(cx3+Math.cos(ea)*rr,cy3+Math.sin(ea)*rr*.62,1.25,0,TAU);ctx.fill();}}}}
   // caustic light patches wandering the shallows
   for(let cai=0;cai<(lite?0:Math.min(4,caustics.length));cai++){const ca=caustics[cai];
     const size=Math.max(W,H)*ca.s;
@@ -1713,8 +1738,8 @@ function draw(){
     const size=p.r*2.6;
     ctx.save();ctx.translate(p.x,p.y);ctx.rotate(t*p.dir*.22+p.x*.01);
     ctx.drawImage(poolSprite,-size/2,-size/2,size,size);ctx.restore();
-    ctx.fillStyle='rgba(235,250,246,.55)';ctx.beginPath();
-    for(let k=0;k<13;k++){
+    ctx.fillStyle='rgba(235,250,246,.40)';ctx.beginPath();
+    for(let k=0;k<11;k++){
       const fr=1-((t*.14+hash(k*7+p.x))%1);
       const a=p.dir*(fr*5.2)+k*2.4+t*p.dir*.5;
       const fx=p.x+Math.cos(a)*p.r*1.28*fr,fy=p.y+Math.sin(a)*p.r*1.06*fr;
@@ -1726,7 +1751,7 @@ function draw(){
     ctx.rotate(sa+p.dir*1.2);ctx.fillStyle='rgba(244,234,210,.75)';
     ctx.beginPath();ctx.moveTo(-5,0);ctx.lineTo(4,-2.6);ctx.lineTo(5,2.2);ctx.lineTo(-3,3);
     ctx.closePath();ctx.fill();ctx.restore();
-    foamRing(p.x,p.y,p.r*1.42,p.r*1.16,t*.4*p.dir,.13);
+    foamRing(p.x,p.y,p.r*1.42,p.r*1.16,t*.4*p.dir,.075);
   }
   /* painted currents: a silk ribbon laid on the water — soft
      ink bloom, golden body, pale core; no arrowheads, the
@@ -1734,7 +1759,7 @@ function draw(){
      everything dissolves as the stroke decays. */
   if(strokes.length){
     ctx.lineCap='round';ctx.lineJoin='round';
-    const passes=[[34,'rgba(18,82,92,',.16],[19,'rgba(222,158,78,',.20],[8.5,'rgba(255,205,125,',.34],[2.4,'rgba(255,246,222,',.40]];
+    const passes=[[37,'rgba(18,82,92,',.15],[20,'rgba(222,158,78,',.165],[9,'rgba(255,205,125,',.27],[2.0,'rgba(255,246,222,',.29]];
     for(const[width,col,alpha]of passes){
       const buckets=new Map();
       for(let i=0;i<strokes.length;i++){
@@ -1754,26 +1779,26 @@ function draw(){
         ctx.stroke();}
     }
     // feibai: dry-brush white streaks skimming the ribbon edges
-    ctx.lineCap='round';
+    if(!lite){ctx.lineCap='round';
     for(const side of[-1,1]){
-      ctx.strokeStyle='rgba(240,250,246,.17)';ctx.lineWidth=1.3;ctx.beginPath();
+      ctx.strokeStyle='rgba(240,250,246,.10)';ctx.lineWidth=1.2;ctx.beginPath();
       for(let i=0;i<strokes.length;i+=2){const s=strokes[i],n=strokes[i+1];
-        if(!n||n.gid!==s.gid||hash(i*7+side)>.62)continue;
+        if(!n||n.gid!==s.gid||hash(i*7+side)>.74)continue;
         const m=Math.hypot(s.vx,s.vy)||1,px=-s.vy/m,py=s.vx/m;
         const off=side*(6+hash(i*3)*7)*clamp(m/190,.55,1.45);
         ctx.moveTo(s.x+px*off,s.y+py*off);
         ctx.lineTo(n.x+px*off,n.y+py*off);}
-      ctx.stroke();}
+      ctx.stroke();}}
     // ink sparkles drifting along the current
-    ctx.fillStyle='rgba(255,230,180,.8)';ctx.beginPath();
+    if(!lite){ctx.fillStyle='rgba(255,230,180,.8)';ctx.beginPath();
     for(let i=0;i<strokes.length;i+=3){const s=strokes[i];
       if(hash(i*13+Math.floor(t*4))>.6)continue;
       const r=1.1+hash(i*7)*1.6*s.life;
       const ox=(hash(i*17)-.5)*16,oy=(hash(i*19)-.5)*16;
       ctx.moveTo(s.x+ox+r,s.y+oy);ctx.arc(s.x+ox,s.y+oy,r,0,TAU);}
-    ctx.fill();
-    for(let i=0;i<strokes.length;i+=9){const s=strokes[i];
-      ctx.globalAlpha=.14*s.life;
+    ctx.fill();}
+    for(let i=0;i<strokes.length;i+=12){const s=strokes[i];
+      ctx.globalAlpha=.11*s.life;
       ctx.drawImage(glowWarm,s.x-27,s.y-27,54,54);}
     ctx.globalAlpha=1;
     // brush head: the freshest point burns brightest
@@ -1783,7 +1808,7 @@ function draw(){
   }
   // wake: expanding foam ellipses + V ripples astern
   if(wake.length){
-    ctx.strokeStyle='rgba(208,240,235,.24)';ctx.lineWidth=1.8;ctx.beginPath();
+    ctx.strokeStyle='rgba(208,240,235,.15)';ctx.lineWidth=1.6;ctx.beginPath();
     for(const wk of wake){const age=1-wk.life,ca=Math.cos(wk.ang),sa=Math.sin(wk.ang);
       const cx=wk.x-ca*age*18,cy=wk.y-sa*age*18;
       ctx.moveTo(cx+ca*(10+age*34)*Math.cos(Math.PI*.62)-sa*(4.5+age*15)*Math.sin(Math.PI*.62),
@@ -1823,7 +1848,7 @@ function draw(){
     if(i===nearI&&got<3){const ph=RM?0:(t*.9)%1,pr=36+ph*24;
       ctx.strokeStyle='rgba(255,227,174,'+(RM?.30:.40*(1-ph)).toFixed(3)+')';ctx.lineWidth=2;
       ctx.beginPath();ctx.ellipse(sh.x,sh.y+bob,pr,pr*.74,0,0,TAU);ctx.stroke();}
-    const size=(50+(i%4)*6)*clamp(Math.min(W,H)/720,.62,1.02);
+    const size=(50+(i%4)*6)*clamp(Math.min(W,H)/720,.72,1.02);
     ctx.globalAlpha=.18*pulse;
     ctx.drawImage(glowWarm,sh.x-size*.55,sh.y+bob-size*.55,size*1.1,size*1.1);
     ctx.globalAlpha=1;
@@ -1882,11 +1907,20 @@ function draw(){
     for(const sh of world.shells)if(!sh.taken){const d=dist2(boat.x,boat.y,sh.x,sh.y);if(d<bd){bd=d;best=sh;}}
     if(best&&bd>70*70){const a=Math.atan2(best.y-boat.y,best.x-boat.x);
       for(let k=0;k<5;k++){
-        const d=44+k*24+(RM?0:Math.sin(t*4-k)*4);
-        ctx.globalAlpha=.62-k*.10;
-        ctx.fillStyle='#ffe3ae';
-        ctx.beginPath();ctx.arc(boat.x+Math.cos(a)*d,boat.y+Math.sin(a)*d,3.9-k*.45,0,TAU);ctx.fill();}
-      ctx.globalAlpha=1;}}
+        const d=46+k*25+(RM?0:Math.sin(t*4-k)*4);
+        const gx=boat.x+Math.cos(a)*d,gy=boat.y+Math.sin(a)*d;
+        ctx.globalAlpha=.34-k*.05;
+        ctx.drawImage(glowWarm,gx-15,gy-15,30,30);
+        ctx.globalAlpha=.88-k*.13;
+        ctx.fillStyle='#ffe9bd';
+        ctx.beginPath();ctx.arc(gx,gy,4.8-k*.55,0,TAU);ctx.fill();}
+      const hx=boat.x+Math.cos(a)*166,hy=boat.y+Math.sin(a)*166;
+      ctx.globalAlpha=.75;ctx.strokeStyle='#ffe9bd';ctx.lineWidth=2.4;ctx.lineCap='round';
+      ctx.beginPath();
+      ctx.moveTo(hx-Math.cos(a-.62)*11,hy-Math.sin(a-.62)*11);
+      ctx.lineTo(hx,hy);
+      ctx.lineTo(hx-Math.cos(a+.62)*11,hy-Math.sin(a+.62)*11);
+      ctx.stroke();ctx.globalAlpha=1;}}
   drawBoat(dawn);
   // ambient motes: plankton and fireflies, batched by colour
   const nMote=Math.min(motes.length,clamp(Math.round(W*H/30000),26,RM?26:56));
@@ -1921,7 +1955,27 @@ function draw(){
     const u=clamp((performance.now()-ceremony.t0)/3000,0,1);
     ctx.globalAlpha=.16+.30*u;
     const ss=Math.max(W,H)*.9;
-    ctx.drawImage(glowWarm,W/2-ss/2,H*.30-ss/2,ss,ss);ctx.globalAlpha=1;}
+    ctx.drawImage(glowWarm,W/2-ss/2,H*.30-ss/2,ss,ss);ctx.globalAlpha=1;
+    /* the twelve memories rise in an arc over her, one by one */
+    const arcRx=Math.min(W*.36,360),arcRy=Math.min(H*.21,158);
+    const arcCx=W/2,arcCy=H*.40+34;
+    ctx.strokeStyle='rgba(255,227,174,'+(.30*u).toFixed(3)+')';ctx.lineWidth=1.2;
+    ctx.beginPath();
+    for(let i=0;i<12;i++){const a=Math.PI-i/11*Math.PI;
+      const px=arcCx+Math.cos(a)*arcRx,py=arcCy-58-Math.sin(a)*arcRy;
+      i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+    ctx.stroke();
+    for(let i=0;i<12;i++){
+      const ap=clamp(u*1.7-i*.05,0,1);if(ap<=0)continue;
+      const e=1-Math.pow(1-ap,3),a=Math.PI-i/11*Math.PI;
+      const px=arcCx+Math.cos(a)*arcRx;
+      const py=arcCy-58-Math.sin(a)*arcRy+(1-e)*26;
+      const fs=(30+(i%4)*4)*e;
+      ctx.globalAlpha=.5*e;
+      ctx.drawImage(glowWarm,px-fs,py-fs,fs*2,fs*2);
+      ctx.globalAlpha=e;
+      ctx.drawImage(shellSprites[i],px-fs/2,py-fs*.6,fs,fs);}
+    ctx.globalAlpha=1;}
     if(fadeT>0){ctx.fillStyle='rgba(2,12,19,'+(fadeT*.72)+')';ctx.fillRect(0,0,W,H);}
   if(paused&&state==='play'){
     ctx.fillStyle='rgba(2,16,24,.52)';ctx.fillRect(0,0,W,H);
@@ -1956,8 +2010,8 @@ function frame(ts){requestAnimationFrame(frame);
       /* attract demo: she sails a slow loop on a current the sea
          paints for her — the mechanic, shown not told */
       attractT+=dt;
-      const cx=W>760?W*.71:W*.5,cy=W>760?H*.46:H*.235;
-      const rx=W>760?Math.min(W*.148,195):W*.27,ry=W>760?H*.19:H*.05,a=attractT*.50;
+      const cx=W>760?W*.71:W*.5,cy=W>760?H*.46:H*.205;
+      const rx=W>760?Math.min(W*.148,195):W*.27,ry=W>760?H*.19:H*.062,a=attractT*.50;
       const nx=cx+Math.cos(a)*rx,ny=cy+Math.sin(a*1.0)*ry;
       const vx=-Math.sin(a)*rx*.50,vy=Math.cos(a)*ry*.50;
       boat.ang=Math.atan2(vy,vx);
