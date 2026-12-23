@@ -22,8 +22,8 @@
   #combo b{color:#ffd98a;text-shadow:0 0 18px rgba(255,201,120,.45)}
   #chain{font-size:10px;letter-spacing:.26em;color:#a8c8ff;margin-top:3px;text-transform:uppercase}
   #combo{max-width:min(320px,58vw)}
-  #arrHud{font-size:10.5px;letter-spacing:.10em;color:#9fe8c0;margin-top:5px;text-transform:uppercase;line-height:1.55}
-  #arrHud .dots{letter-spacing:.18em;color:#ffd98a}
+  #arrHud{font-size:10.5px;letter-spacing:.06em;color:#9fe8c0;margin-top:5px;text-transform:uppercase;line-height:1.55;white-space:nowrap}
+  #arrHud .dots{letter-spacing:.12em;color:#ffd98a}
   #arrHud .next{color:rgba(244,236,216,.62);letter-spacing:.08em}
   #bar{position:fixed;top:0;left:0;height:2px;z-index:6;width:0%;
     background:linear-gradient(90deg,#8fe3bb,#ff9ec4,#ffd98a);box-shadow:0 0 10px rgba(255,179,200,.65)}
@@ -140,7 +140,7 @@
     #title .legend .step{padding:5px 10px}
     #title .keys{margin-top:11px}
     #title .key{width:42px;height:42px}
-    #title .small{margin-top:9px;line-height:1.55}
+    #title .small{margin-top:9px;font-size:13px;letter-spacing:.04em;line-height:1.6}
     #title .diffs{margin-top:11px}
     #title .diffs button{padding:9px 17px}
     #title .cta{margin-top:12px;padding:13px 38px}
@@ -169,7 +169,7 @@
     .hudBox{padding:6px 12px 8px;font-size:9.5px;letter-spacing:.26em}
     .hudBox b{font-size:23px}
     #chain{font-size:8.5px;letter-spacing:.18em}
-    #arrHud{font-size:8.5px;letter-spacing:.04em}
+    #arrHud{font-size:8px;letter-spacing:.02em}
     #combo{max-width:56vw}
     #arrange{top:152px;font-size:10px;letter-spacing:.18em;text-indent:.18em;max-width:94vw;white-space:normal;line-height:1.6}
     .resultBtns{flex-wrap:wrap}
@@ -180,6 +180,27 @@
     #chapter{font-size:11px;letter-spacing:.24em;text-indent:.24em}
     #touchBtns button{padding:8px 14px;font-size:10.5px}
   }
+  @media (max-width:600px){
+    #title{padding:12px}
+    #title .panel{padding:18px 18px 16px}
+    #title .eyebrow{margin-bottom:8px}
+    #title h1{font-size:42px}
+    #title .mechanic{margin-top:10px;font-size:15px;line-height:1.45}
+    #title .legend{margin-top:12px;gap:6px;font-size:10px}
+    #title .legend .step{padding:5px 9px}
+    #title .keys{margin-top:12px}
+    #title .key{width:40px;height:40px}
+    #title .small{margin-top:12px;line-height:1.55}
+    #title .diffs{margin-top:14px;gap:7px}
+    #title .diffs button{padding:8px 12px}
+    #title .cta{margin-top:14px;padding:13px 26px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .panel,#results .panel,#results.reveal #grade,#results.reveal .stats>div,
+    #results.reveal #rLine,#results.reveal .resultBtns{animation:none!important}
+    button,#arrange,#chapter,#hint{transition:none!important}
+    .cta:hover,.diffs button:hover,.ghostBtn:hover{transform:none}
+  }
 </style>
 </head>
 <body>
@@ -187,7 +208,7 @@
 <div id="bar"></div>
 <div id="hud" class="hidden">
   <div id="score" class="hudBox">Score<b id="scoreVal">0</b></div>
-  <div id="combo" class="hudBox">Combo<b id="comboVal">0</b><div id="chain">Echo chain ○○</div><div id="arrHud">Arrangement <span class="dots">○○○○○</span> Lv0 · roots only</div></div>
+  <div id="combo" class="hudBox">Combo<b id="comboVal">0</b><div id="chain">Echo chain ○○</div><div id="arrHud">Arrangement <span class="dots">○○○○</span> Lv0 roots<br><span class="next">next at combo 2: strings</span></div></div>
 </div>
 <div id="judge"></div>
 <div id="chapter"></div>
@@ -218,11 +239,9 @@
     <div class="key"><span>J<small>lane 3</small></span></div>
     <div class="key"><span>K<small>lane 4</small></span></div>
   </div>
-  <p class="small">D F J K or tap · hold long seeds until they finish blooming · headphones recommended<br>
-  two movements, ~95 seconds — the key turns at dawn<br>
-  <b style="color:#9fe8c0;font-weight:400">adaptive arrangement:</b> strings, arpeggios &amp; a counter-melody grow in as you play —<br>
-  the garden always keeps a floor under the music, and breathes between phrases<br>
-  Music &amp; Rhythm · designed &amp; built with AI (Muse) · every note synthesised live, no samples</p>
+  <p class="small">D F J K or tap · hold long seeds · headphones recommended<br>
+  two movements, ~95s · <b style="color:#9fe8c0;font-weight:400">adaptive arrangement</b> grows as you play<br>
+  Music &amp; Rhythm · built with AI (Muse) · every note synthesised live</p>
   <div class="diffs">
     <button data-diff="0">Dawn · gentle · 92</button>
     <button data-diff="1" class="sel">Dusk · flowing · 176</button>
@@ -631,6 +650,7 @@ let recent = [], arrLevel = 0, arrPeak = 0, arrangeTimer = 0;
 let playerMotif = [], motifAnnounced = false;   // your perfect notes, remembered
 const ARR_NAMES = ['roots only', 'soft strings', 'arpeggios',
                    'heartbeat & counter-melody', 'full chorus'];
+const ARR_SHORT = ['roots', 'strings', 'arpeggios', 'counter-melody', 'full chorus'];
 function recordJudge(v){ recent.push(v); if(recent.length > 12) recent.shift(); }
 function recentAcc(){ return recent.length ? recent.reduce((a,b)=>a+b,0)/recent.length : 0.7; }
 /* thresholds tuned so a merely-decent run still hears the orchestra grow:
@@ -719,10 +739,10 @@ function updateHud(){
   $('comboVal').textContent = combo;
   $('chain').textContent = 'Echo chain ' + '●'.repeat(echoChain) + '○'.repeat(Math.max(0, 2 - echoChain))
     + (waveLevel ? ' · garden Lv' + waveLevel : '');
-  const nextHint = arrLevel >= 4 ? 'the whole garden is singing'
-    : 'next layer at combo ' + [2,5,10,16][arrLevel] + ': ' + ARR_NAMES[arrLevel + 1];
-  $('arrHud').innerHTML = '♪ Arrangement <span class="dots">' + '●'.repeat(arrLevel)
-    + '○'.repeat(4 - arrLevel) + '</span> Lv' + arrLevel + ' · ' + ARR_NAMES[arrLevel]
+  const nextHint = arrLevel >= 4 ? 'whole garden singing'
+    : 'next at combo ' + [2,5,10,16][arrLevel] + ': ' + ARR_SHORT[arrLevel + 1];
+  $('arrHud').innerHTML = 'Arrangement <span class="dots">' + '●'.repeat(arrLevel)
+    + '○'.repeat(4 - arrLevel) + '</span> Lv' + arrLevel + ' ' + ARR_SHORT[arrLevel]
     + '<br><span class="next">' + nextHint + '</span>';
 }
 function showJudge(text, color){
