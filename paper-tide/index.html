@@ -125,6 +125,11 @@ button{pointer-events:auto;font:inherit;cursor:pointer;transition:all .25s}
  .card{width:calc(100vw - 28px);max-height:66vh}
  #panel.center .card{max-height:94vh}
  #demoCap{display:none}.lede{font-size:16.5px!important}}
+@media (prefers-reduced-motion: reduce){
+ *,*::before,*::after{animation:none!important;transition:none!important}
+ #start:hover{transform:none}
+ #toast{transform:none}
+}
 </style></head><body>
 <div id="wrap"><canvas id="c"></canvas>
 <div class="hud">
@@ -1815,6 +1820,9 @@ function draw(){
     if(i===nearI||i===menuGlow){const br=30+7*Math.sin(t*3.2);
       ctx.strokeStyle='rgba(255,227,174,'+(i===menuGlow?.5:.34)+')';ctx.lineWidth=1.6;
       ctx.beginPath();ctx.ellipse(sh.x,sh.y+bob,br,br*.74,0,0,TAU);ctx.stroke();}
+    if(i===nearI&&got<3){const ph=RM?0:(t*.9)%1,pr=36+ph*24;
+      ctx.strokeStyle='rgba(255,227,174,'+(RM?.30:.40*(1-ph)).toFixed(3)+')';ctx.lineWidth=2;
+      ctx.beginPath();ctx.ellipse(sh.x,sh.y+bob,pr,pr*.74,0,0,TAU);ctx.stroke();}
     const size=(50+(i%4)*6)*clamp(Math.min(W,H)/720,.62,1.02);
     ctx.globalAlpha=.18*pulse;
     ctx.drawImage(glowWarm,sh.x-size*.55,sh.y+bob-size*.55,size*1.1,size*1.1);
@@ -1868,16 +1876,16 @@ function draw(){
       ctx.fillStyle=p.gold?'rgba(255,214,150,'+p.life+')':'rgba(200,235,230,'+(p.life*.7)+')';
       ctx.beginPath();ctx.arc(p.x,p.y,p.r*p.life,0,TAU);ctx.fill();}
   }
-  // gentle guide: three fading motes toward the nearest shell
-  if(state==='play'&&got<3&&t<35){
+  // gentle guide: five fading motes toward the nearest shell
+  if(state==='play'&&got<4&&t<45){
     let best=null,bd=1e18;
     for(const sh of world.shells)if(!sh.taken){const d=dist2(boat.x,boat.y,sh.x,sh.y);if(d<bd){bd=d;best=sh;}}
     if(best&&bd>70*70){const a=Math.atan2(best.y-boat.y,best.x-boat.x);
-      for(let k=0;k<3;k++){
-        const d=48+k*26+Math.sin(t*4-k)*4;
-        ctx.globalAlpha=.55-k*.16;
+      for(let k=0;k<5;k++){
+        const d=44+k*24+(RM?0:Math.sin(t*4-k)*4);
+        ctx.globalAlpha=.62-k*.10;
         ctx.fillStyle='#ffe3ae';
-        ctx.beginPath();ctx.arc(boat.x+Math.cos(a)*d,boat.y+Math.sin(a)*d,3.2-k*.7,0,TAU);ctx.fill();}
+        ctx.beginPath();ctx.arc(boat.x+Math.cos(a)*d,boat.y+Math.sin(a)*d,3.9-k*.45,0,TAU);ctx.fill();}
       ctx.globalAlpha=1;}}
   drawBoat(dawn);
   // ambient motes: plankton and fireflies, batched by colour
