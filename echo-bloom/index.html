@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Echo Bloom — a rhythm garden. Catch falling seeds on the beat and the night garden blooms back into song.">
 <meta name="theme-color" content="#0b1026">
 <title>Echo Bloom — a rhythm garden</title>
@@ -12,7 +12,7 @@
   #wrap{position:fixed;inset:0;background:radial-gradient(120% 100% at 50% 0%,#1d1748 0%,#070818 62%)}
   canvas{display:block;touch-action:none;cursor:pointer}
   /* ---------- HUD: whispers, never competes ---------- */
-  #hud{position:fixed;top:16px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:4}
+  #hud{position:fixed;top:max(16px,env(safe-area-inset-top));left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:4}
   .hudBox{padding:8px 16px 10px;border:1px solid rgba(244,236,216,.16);border-radius:14px;
     background:linear-gradient(160deg,rgba(30,24,70,.46),rgba(10,10,34,.30));backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 28px rgba(0,0,0,.35);
@@ -55,9 +55,10 @@
     border:1px solid rgba(244,236,216,.18);background:rgba(12,12,38,.34)}
   .legend svg{display:block}
   .legend .arr{color:rgba(255,217,138,.8);font-size:13px}
-  #arrange{position:fixed;left:50%;top:132px;transform:translateX(-50%);z-index:4;pointer-events:none;
-    font-size:12px;letter-spacing:.30em;text-indent:.30em;text-transform:uppercase;text-align:center;
-    color:rgba(159,232,192,.95);text-shadow:0 0 18px rgba(0,0,0,.8);opacity:0;transition:opacity .8s;white-space:nowrap}
+  #arrange{position:fixed;left:50%;top:142px;transform:translateX(-50%);z-index:4;pointer-events:none;
+    font-size:12px;letter-spacing:.26em;text-indent:.26em;text-transform:uppercase;text-align:center;
+    color:rgba(190,245,214,.98);text-shadow:0 1px 10px rgba(0,0,0,.85);opacity:0;transition:opacity .8s;white-space:nowrap;
+    padding:7px 18px;border-radius:999px;border:1px solid rgba(159,232,192,.30);background:rgba(10,16,38,.52)}
   #chapter{position:fixed;left:50%;top:40.5%;transform:translateX(-50%);z-index:4;pointer-events:none;
     font-size:clamp(13px,2vw,17px);letter-spacing:.42em;text-indent:.42em;text-transform:uppercase;
     color:rgba(247,239,219,.92);text-shadow:0 0 24px rgba(0,0,0,.7),0 2px 12px rgba(0,0,0,.8);
@@ -71,7 +72,8 @@
     box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 6px 18px rgba(0,0,0,.35)}
   .key:nth-child(1){color:#9fe8c0}.key:nth-child(2){color:#ffb59a}
   .key:nth-child(3){color:#ffb3c8}.key:nth-child(4){color:#a8c8ff}
-  .key small{display:block;font-size:8.5px;letter-spacing:.18em;opacity:.65;color:#f4ecd8;text-transform:uppercase}
+  .key span{line-height:1;text-align:center}
+  .key small{display:block;margin-top:3px;font-size:8.5px;letter-spacing:.18em;opacity:.65;color:#f4ecd8;text-transform:uppercase}
   button{font-family:inherit;cursor:pointer;transition:transform .16s ease,box-shadow .16s ease,background .16s ease}
   button:focus-visible{outline:2px solid #ffd98a;outline-offset:3px}
   .cta{margin-top:28px;font-size:17px;letter-spacing:.30em;text-transform:uppercase;text-indent:.30em;
@@ -99,6 +101,15 @@
   #results.reveal .stats>div:nth-child(3){animation-delay:.61s}
   #results.reveal .stats>div:nth-child(4){animation-delay:.74s}
   #results.reveal .stats>div:nth-child(5){animation-delay:.87s}
+  #results.reveal .stats>div:nth-child(6){animation-delay:.98s}
+  #results.reveal .stats>div:nth-child(7){animation-delay:1.09s}
+  #gradeWord{font-size:13px;letter-spacing:.42em;text-indent:.42em;text-transform:uppercase;color:rgba(255,217,138,.88);margin-top:2px}
+  #newBest{display:none;margin:10px auto 0;width:fit-content;font-size:11px;letter-spacing:.30em;text-indent:.30em;
+    text-transform:uppercase;color:#221a10;background:linear-gradient(180deg,#ffe9b8,#ffc978);
+    border-radius:999px;padding:6px 16px;box-shadow:0 8px 26px rgba(255,201,120,.35)}
+  #results.reveal #newBest.show{display:block;animation:statIn .8s ease both;animation-delay:.25s}
+  .touchOnly{display:none}
+  @media (hover:none){.touchOnly{display:inline}.keyOnly{display:none}}
   @keyframes statIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
   #results.reveal #rLine{animation:statIn .9s ease both;animation-delay:1.05s}
   .resultBtns{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center;margin-top:24px}
@@ -114,17 +125,18 @@
     background:radial-gradient(closest-side,rgba(255,217,138,.30),rgba(255,179,200,.10) 58%,transparent 72%)}
   .wreath{margin:2px auto 0;width:min(340px,72vw);height:1px;
     background:linear-gradient(90deg,transparent,rgba(255,217,138,.75),transparent)}
-  .stats{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 26px;margin-top:20px;
-    font-size:11px;letter-spacing:.30em;text-transform:uppercase;color:rgba(244,236,216,.72)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 18px;margin-top:20px;
+    font-size:10.5px;letter-spacing:.18em;text-indent:.18em;text-transform:uppercase;color:rgba(244,236,216,.72)}
+  .stats>div:last-child{grid-column:1/-1}
   .stats b{display:block;font-size:27px;font-weight:400;margin-top:5px;letter-spacing:.04em;color:#f7efdb}
   #hint{position:fixed;left:50%;bottom:11.5%;transform:translateX(-50%);z-index:4;max-width:92vw;text-align:center;
     font-size:15px;font-style:italic;letter-spacing:.05em;pointer-events:none;color:rgba(247,239,219,.95);
     padding:9px 20px;border-radius:999px;border:1px solid rgba(244,236,216,.18);
     background:rgba(12,12,38,.46);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .6s}
   #judge{position:fixed;left:50%;top:33.5%;transform:translate(-50%,-50%);z-index:4;
-    font-size:clamp(26px,4.6vw,40px);letter-spacing:.34em;text-indent:.34em;text-transform:uppercase;
+    font-size:clamp(26px,4.6vw,40px);letter-spacing:.22em;text-indent:.22em;text-transform:uppercase;
     pointer-events:none;opacity:0;white-space:nowrap;text-shadow:0 0 26px rgba(0,0,0,.45),0 2px 14px rgba(0,0,0,.7)}
-  #touchBtns{position:fixed;bottom:16px;right:16px;display:flex;gap:9px;z-index:5}
+  #touchBtns{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));right:max(16px,env(safe-area-inset-right));display:flex;gap:9px;z-index:5}
   #touchBtns button{padding:9px 18px;font-size:11.5px;letter-spacing:.24em;text-transform:uppercase;text-indent:.24em;
     color:rgba(244,236,216,.92);background:rgba(16,16,44,.46);border:1px solid rgba(244,236,216,.28);
     border-radius:999px}
@@ -139,10 +151,11 @@
     #title .legend{margin-top:10px;gap:6px}
     #title .legend .step{padding:5px 10px}
     #title .keys{margin-top:11px}
-    #title .key{width:42px;height:42px}
+    #title .key{width:44px;height:46px}
     #title .small{margin-top:9px;font-size:13px;letter-spacing:.04em;line-height:1.6}
     #title .diffs{margin-top:11px}
-    #title .diffs button{padding:9px 17px}
+    #title .diffs{gap:8px}
+    #title .diffs button{padding:9px 14px;font-size:11.5px;letter-spacing:.14em;white-space:nowrap}
     #title .cta{margin-top:12px;padding:13px 38px}
   }
   @media (max-height:780px){
@@ -165,13 +178,19 @@
     .small{font-size:11.5px;line-height:1.65}
     .diffs{gap:8px}.diffs button{padding:10px 14px;font-size:11px;letter-spacing:.14em}
     .cta{padding:15px 30px;font-size:15px;margin-top:22px}
-    #hud{top:12px;left:12px;right:12px}
-    .hudBox{padding:6px 12px 8px;font-size:9.5px;letter-spacing:.26em}
-    .hudBox b{font-size:23px}
-    #chain{font-size:8.5px;letter-spacing:.18em}
-    #arrHud{font-size:8px;letter-spacing:.02em}
-    #combo{max-width:56vw}
-    #arrange{top:152px;font-size:10px;letter-spacing:.18em;text-indent:.18em;max-width:94vw;white-space:normal;line-height:1.6}
+    #hud{top:max(10px,env(safe-area-inset-top));left:10px;right:10px}
+    .hudBox{padding:5px 11px 7px;font-size:9px;letter-spacing:.24em;backdrop-filter:none;-webkit-backdrop-filter:none;
+      background:linear-gradient(160deg,rgba(30,24,70,.62),rgba(10,10,34,.50))}
+    .hudBox b{font-size:20px}
+    #chain{font-size:8.5px;letter-spacing:.16em}
+    #arrHud{font-size:9px;letter-spacing:.01em;line-height:1.5}
+    #combo{max-width:64vw}
+    #arrange{top:112px;font-size:9px;letter-spacing:.10em;text-indent:.10em;max-width:96vw;white-space:nowrap;line-height:1.55;padding:6px 12px}
+    #hint{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(12,12,38,.62)}
+    .panel{backdrop-filter:blur(4px) saturate(1.15);-webkit-backdrop-filter:blur(4px) saturate(1.15)}
+    .stats{grid-template-columns:repeat(3,1fr);gap:12px 10px}
+    .stats{font-size:9.5px;letter-spacing:.12em;text-indent:.12em}.stats b{font-size:21px;white-space:nowrap}
+    #touchBtns button{background:rgba(16,16,44,.66)}
     .resultBtns{flex-wrap:wrap}
     #hint{bottom:13%;font-size:13px;padding:8px 14px}
     .stats{gap:14px 22px}.stats b{font-size:24px}
@@ -189,10 +208,11 @@
     #title .legend{margin-top:12px;gap:6px;font-size:10px}
     #title .legend .step{padding:5px 9px}
     #title .keys{margin-top:12px}
-    #title .key{width:40px;height:40px}
+    #title .key{width:42px;height:45px}
     #title .small{margin-top:12px;line-height:1.55}
-    #title .diffs{margin-top:14px;gap:7px}
-    #title .diffs button{padding:8px 12px}
+    #title .diffs{margin-top:14px;gap:6px;flex-wrap:nowrap}
+    #title .diffs button{padding:9px 12px;font-size:11px;letter-spacing:.10em;white-space:nowrap}
+    #title .diffWord,#title .seedWord{display:none}
     #title .cta{margin-top:14px;padding:13px 26px}
   }
   @media (prefers-reduced-motion: reduce){
@@ -243,9 +263,9 @@
   two movements, ~95s · <b style="color:#9fe8c0;font-weight:400">adaptive arrangement</b> grows as you play<br>
   Music &amp; Rhythm · built with AI (Muse) · every note synthesised live</p>
   <div class="diffs">
-    <button data-diff="0">Dawn · gentle · 92</button>
-    <button data-diff="1" class="sel">Dusk · flowing · 176</button>
-    <button data-diff="2">Midnight · swift · 257</button>
+    <button data-diff="0">Dawn · <span class="diffWord">gentle · </span>92<span class="seedWord"> seeds</span></button>
+    <button data-diff="1" class="sel">Dusk · <span class="diffWord">flowing · </span>176<span class="seedWord"> seeds</span></button>
+    <button data-diff="2">Midnight · <span class="diffWord">swift · </span>257<span class="seedWord"> seeds</span></button>
   </div>
   <button id="startBtn" class="cta">Begin the song</button>
   <p class="small" id="bestLine"></p>
@@ -256,6 +276,8 @@
   <div class="panel">
   <p class="eyebrow">The Garden Remembers</p>
   <div id="gradeWrap"><div id="grade">S</div></div>
+  <div id="gradeWord">Full chorus</div>
+  <div id="newBest">✦ New best ✦</div>
   <div class="wreath"></div>
   <div class="stats">
     <div>Score<b id="rScore">0</b></div>
@@ -264,14 +286,14 @@
     <div>Bloomed<b id="rBloom">0</b></div>
     <div>Bloom waves<b id="rWaves">0</b></div>
     <div>Held blooms<b id="rHold">0</b></div>
-    <div>Arrangement peak<b id="rArrange" style="font-size:18px;line-height:1.35">Lv0</b></div>
+    <div>Arrangement peak<b id="rArrange" style="font-size:17px;line-height:1.35">Lv0</b></div>
   </div>
   <p class="tag" id="rLine"></p>
   <div class="resultBtns">
     <button id="againBtn" class="cta">Play again</button>
     <button id="postcardBtn" class="ghostBtn">Save garden postcard</button>
   </div>
-  <p class="small">your finished garden, as a keepsake image · press Enter to replay · M to mute · P to pause</p>
+  <p class="small">your finished garden, as a keepsake image · <span class="keyOnly">press Enter to replay · M to mute · P to pause</span><span class="touchOnly">tap Play again to conduct once more</span></p>
   </div>
 </div>
 
@@ -705,6 +727,15 @@ for(let i=0;i<110;i++){const x=sceneRnd(); fgBlades.push({x,h:(0.022+sceneRnd()*
 const laneX = i => W/2 + (i - 1.5) * Math.min(120, W * 0.16);
 const hitY = () => H * 0.82;
 
+let hintTimer = 0;
+function showHint(text, ms){
+  const hint = $('hint');
+  if(text) hint.textContent = text;
+  hint.style.opacity = 1;
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => { hint.style.opacity = 0; }, ms || 6000);
+}
+function hideHint(){ clearTimeout(hintTimer); $('hint').style.opacity = 0; }
 let lastStart = 0;
 function startGame(){
   const nowMs = performance.now();
@@ -729,8 +760,7 @@ function startGame(){
   $('pauseBtn').textContent = 'Pause';
   $('muteBtn').textContent = muted ? 'Unmute' : 'Mute';
   playMotif(0, 0.10, 300, 'accomp');       // the garden calls; seeds will answer
-  const hint = $('hint'); hint.style.opacity = 1;
-  setTimeout(() => { hint.style.opacity = 0; }, 7000);
+  showHint('catch each seed as it crosses its ring — D F J K, or tap · long seeds: press and HOLD · ringed echoes build a chain', 7000);
   updateHud();
 }
 function songTime(){ return performance.now()/1000 - startAt; }
@@ -779,7 +809,7 @@ function startHold(n, perfect){
   else { goods++; score += 75 + combo; showJudge('Hold…', '#9fe8c0'); }
   pluck(n.tone, perfect ? 0.34 : 0.24, 1.2, null, perfect ? 0.9 : 0.4, (n.lane - 1.5) * 0.42);
   n.voice = holdVoice(n.tone, n.lane);
-  $('hint').style.opacity = 0;
+  hideHint();
   burst(laneX(n.lane), hitY(), LANE_COLORS[n.lane], 10);
   updateHud();
 }
@@ -859,7 +889,7 @@ function pressLane(lane){
     pluck(best.tone, perfect ? 0.42 : 0.30, 1.4, null, perfect ? 1 : 0.32, (lane - 1.5) * 0.42);
     if(perfect) bell(best.tone * 2, 0.045, 1.7, null, (lane - 1.5) * 0.42);
     if(combo % 8 === 0) pluck(best.tone * 2, 0.16, 1.8);
-    bloomed++; $('hint').style.opacity = 0;
+    bloomed++; hideHint();
     let chainFlower = false;
     if(best.echo){
       echoChain++; chainFlower = true;
@@ -889,6 +919,7 @@ function endGame(){
   const acc = total ? (perfects + goods * 0.6) / (total + emptyPresses + holdsBroken) : 0;
   const grade = acc >= 0.92 ? 'S' : acc >= 0.82 ? 'A' : acc >= 0.68 ? 'B' : acc >= 0.5 ? 'C' : 'D';
   $('grade').textContent = grade;
+  $('gradeWord').textContent = {S:'Full chorus',A:'Nearly whole',B:'Colour returns',C:'Brave blooms',D:'A beginning'}[grade];
   lastResult = {grade, score, combo:maxCombo, bloomed, waves:echoWaves,
                 arrange:arrPeak, diffName:DIFFS[diff].name, acc:Math.round(acc * 100)};
   $('rScore').textContent = score.toLocaleString();
@@ -907,7 +938,7 @@ function endGame(){
                     'Even one flower is a beginning. Conduct again.')
     + ' The garden arranged itself up to ' + ARR_NAMES[arrPeak] + ' around your playing.';
   $('hud').classList.add('hidden'); $('touchBtns').classList.add('hidden');
-  $('chapter').style.opacity = 0; $('hint').style.opacity = 0; $('arrange').style.opacity = 0;
+  $('chapter').style.opacity = 0; hideHint(); $('arrange').style.opacity = 0; clearTimeout(arrangeTimer); clearTimeout(chapterTimer);
   const res = $('results'); res.classList.remove('hidden');
   res.classList.remove('reveal'); void res.offsetWidth; res.classList.add('reveal');
   /* score count-up in step with the grade reveal */
@@ -933,12 +964,14 @@ function endGame(){
   try{
     const key = 'echoBloomBest' + diff;
     const prev = +(localStorage.getItem(key) || 0);
+    $('newBest').classList.toggle('show', prev > 0 && score > prev);
     if(score > prev) localStorage.setItem(key, score);
-  }catch(e){}
+  }catch(e){ $('newBest').classList.remove('show'); }
   // closing reprise: the motif returns, lifted, over a final swell
   swell(0, 0.06, CHORDS2);
   playMotif(0, 0.13, 340, null, 1, CHORDS2);   // reprise in the dawn key
   setTimeout(() => bell(880, 0.10, 3.0), 4 * 340);
+  if(grade === 'S' || grade === 'A') setTimeout(() => bell(1320, 0.035, 3.0), 4 * 340 + 180);
 }
 
 /* ---------- accompaniment: grows with combo ---------- */
@@ -961,6 +994,9 @@ function accompaniment(t){
   /* adaptive arrangement: move one orchestration step per bar toward what
      the player's recent accuracy + combo have earned (or lost) */
   const breath = isBreathBar(bar);
+  const set = chordSetForBar(bar, DIFFS[diff].bars);
+  const chord = set[bar % 4];
+  const climax = climaxNow;
   const target = Math.max(arrangementTarget(), arrangementFloor(bar));
   const levelChanged = target !== arrLevel;
   if(levelChanged){
@@ -969,18 +1005,19 @@ function accompaniment(t){
        fall only one — growth is audible, thinning is gentle */
     arrLevel += up ? Math.min(2, target - arrLevel) : -1;
     arrPeak = Math.max(arrPeak, arrLevel);
-    if(up) showArrange('♪ ' + ARR_NAMES[arrLevel] + ' join · Lv' + arrLevel + '/4');
+    if(up){ showArrange('♪ ' + ARR_NAMES[arrLevel] + ' join · Lv' + arrLevel + '/4');
+      /* the growth is heard, not just labelled: two soft bells climb the chord */
+      if(bar > 0){ bell(chord.tones[2] * 2, 0.040, 1.8, 'accomp', -0.25);
+        setTimeout(() => { if(state === 'playing') bell(chord.tones[3] * 2, 0.038, 2.0, 'accomp', 0.25); }, chart.beat * 500); } }
     else showArrange('garden eases · Lv' + arrLevel + ' ' + ARR_NAMES[arrLevel]);
     updateHud();
   }
   if(breath && !levelChanged) showArrange('· breathing space ·');
-  const set = chordSetForBar(bar, DIFFS[diff].bars);
-  const chord = set[bar % 4];
-  const climax = climaxNow;
   pad(chord.root, chart.beat * 4.2, breath ? 0.05 : climax ? 0.095 : 0.07);
   if(bar === DIFFS[diff].bars / 2){                               // the modulation, announced by the motif
     playMotif(0, 0.09, chart.beat * 500, 'accomp', 1, CHORDS2);
     swell(0, 0.055, CHORDS2);
+    bell(CHORDS2[0].tones[3] * 2, 0.045, 2.8, 'accomp');   // first light, rung once
     wavePulseAt = performance.now();                              // the moon gate opens at dawn
     const {gx, gy} = gateGeom();
     burst(gx, gy, GOLD, 34); burst(gx, gy, '#ffb3c8', 22); burst(gx, gy, '#9fe8c0', 22);
@@ -2618,8 +2655,12 @@ function draw(now){
   }
   if(state === 'paused'){
     ctx.fillStyle = 'rgba(6,6,24,.55)'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#f4ecd8'; ctx.font = '30px Georgia'; ctx.textAlign = 'center';
-    ctx.fillText('Paused — tap Resume or press P', W/2, H/2);
+    ctx.fillStyle = '#f4ecd8'; ctx.textAlign = 'center';
+    ctx.font = Math.min(30, W * 0.062) + 'px Georgia';
+    ctx.fillText('Paused', W/2, H/2 - 12);
+    ctx.font = Math.min(17, W * 0.04) + 'px Georgia';
+    ctx.fillStyle = 'rgba(244,236,216,.82)';
+    ctx.fillText(W < 600 ? 'tap Resume to keep conducting' : 'tap Resume or press P to keep conducting', W/2, H/2 + 24);
   }
   $('bar').style.width = (prog * 100) + '%';
   const j = $('judge');
@@ -2652,7 +2693,7 @@ function frame(now){
                 Math.round(g*3) + '_' + (l?1:0);
     if(!bgCacheMap.has(key) && bgCacheMap.size <= 26)
       bgCacheMap.set(key, renderBackground(w, g, l));
-    setTimeout(step, 140);
+    setTimeout(step, W < 600 ? 320 : 140);
   })();
 })();   // schedule first: a draw error must not kill the loop
   if(state === 'playing'){
@@ -2684,17 +2725,11 @@ function frame(now){
       }
       if(!holdHintShown && n.hold && n.time - t < DIFFS[diff].fall && n.time > t){
         holdHintShown = true;
-        const hint = $('hint');
-        hint.textContent = 'a long seed — press its lane and HOLD; if the vine bends, slide your press across';
-        hint.style.opacity = 1;
-        setTimeout(() => { hint.style.opacity = 0; }, 5200);
+        showHint('a long seed — press its lane and HOLD; if the vine bends, slide your press across', 5200);
       }
       if(!echoHintShown && n.echo && n.time - t < DIFFS[diff].fall && n.time > t){
         echoHintShown = true;
-        const hint = $('hint');
-        hint.textContent = 'a ringed echo — catch it, then the next echo, for a Bloom Wave';
-        hint.style.opacity = 1;
-        setTimeout(() => { hint.style.opacity = 0; }, 4500);
+        showHint('a ringed echo — catch it, then the next echo, for a Bloom Wave', 4500);
       }
       if(n.time > t + 0.3) break;
     }
