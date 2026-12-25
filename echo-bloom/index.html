@@ -13,16 +13,16 @@
   canvas{display:block;touch-action:none;cursor:pointer}
   /* ---------- HUD: whispers, never competes ---------- */
   #hud{position:fixed;top:max(16px,env(safe-area-inset-top));left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:4}
-  .hudBox{padding:8px 16px 10px;border:1px solid rgba(244,236,216,.16);border-radius:14px;
+  .hudBox{padding:6px 13px 8px;border:1px solid rgba(244,236,216,.16);border-radius:14px;
     background:linear-gradient(160deg,rgba(30,24,70,.46),rgba(10,10,34,.30));backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 28px rgba(0,0,0,.35);
     font-size:11px;letter-spacing:.34em;text-transform:uppercase;color:rgba(244,236,216,.78)}
-  .hudBox b{display:block;font-size:30px;line-height:1.12;letter-spacing:.05em;font-weight:400;color:#f7efdb}
+  .hudBox b{display:block;font-size:24px;line-height:1.12;letter-spacing:.05em;font-weight:400;color:#f7efdb}
   #combo{text-align:right}
   #combo b{color:#ffd98a;text-shadow:0 0 18px rgba(255,201,120,.45)}
   #chain{font-size:10px;letter-spacing:.26em;color:#a8c8ff;margin-top:3px;text-transform:uppercase}
-  #combo{max-width:min(320px,58vw)}
-  #arrHud{font-size:10.5px;letter-spacing:.06em;color:#9fe8c0;margin-top:5px;text-transform:uppercase;line-height:1.55;white-space:nowrap}
+  #combo{max-width:min(272px,58vw)}
+  #arrHud{font-size:9.5px;letter-spacing:.04em;color:#9fe8c0;margin-top:5px;text-transform:uppercase;line-height:1.55;white-space:nowrap}
   #arrHud .dots{letter-spacing:.12em;color:#ffd98a}
   #arrHud .next{color:rgba(244,236,216,.62);letter-spacing:.08em}
   #bar{position:fixed;top:0;left:0;height:2px;z-index:6;width:0%;
@@ -55,10 +55,11 @@
     border:1px solid rgba(244,236,216,.18);background:rgba(12,12,38,.34)}
   .legend svg{display:block}
   .legend .arr{color:rgba(255,217,138,.8);font-size:13px}
-  #arrange{position:fixed;left:50%;top:142px;transform:translateX(-50%);z-index:4;pointer-events:none;
-    font-size:12px;letter-spacing:.26em;text-indent:.26em;text-transform:uppercase;text-align:center;
-    color:rgba(190,245,214,.98);text-shadow:0 1px 10px rgba(0,0,0,.85);opacity:0;transition:opacity .8s;white-space:nowrap;
-    padding:7px 18px;border-radius:999px;border:1px solid rgba(159,232,192,.30);background:rgba(10,16,38,.52)}
+  #arrange{position:fixed;left:50%;top:calc(19.5vh + 94px);transform:translateX(-50%);z-index:6;pointer-events:none;
+    font-size:12px;letter-spacing:.18em;text-indent:.18em;text-transform:uppercase;text-align:center;
+    color:#d8ffe9;text-shadow:0 1px 6px rgba(0,0,0,.9);opacity:0;transition:opacity .25s;white-space:nowrap;
+    padding:8px 20px;border-radius:999px;border:1px solid rgba(255,217,138,.55);background:rgba(7,9,28,.86);
+    box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12)}
   #chapter{position:fixed;left:50%;top:40.5%;transform:translateX(-50%);z-index:4;pointer-events:none;
     font-size:clamp(13px,2vw,17px);letter-spacing:.42em;text-indent:.42em;text-transform:uppercase;
     color:rgba(247,239,219,.92);text-shadow:0 0 24px rgba(0,0,0,.7),0 2px 12px rgba(0,0,0,.8);
@@ -133,9 +134,10 @@
     font-size:15px;font-style:italic;letter-spacing:.05em;pointer-events:none;color:rgba(247,239,219,.95);
     padding:9px 20px;border-radius:999px;border:1px solid rgba(244,236,216,.18);
     background:rgba(12,12,38,.46);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .6s}
-  #judge{position:fixed;left:50%;top:33.5%;transform:translate(-50%,-50%);z-index:4;
-    font-size:clamp(26px,4.6vw,40px);letter-spacing:.22em;text-indent:.22em;text-transform:uppercase;
-    pointer-events:none;opacity:0;white-space:nowrap;text-shadow:0 0 26px rgba(0,0,0,.45),0 2px 14px rgba(0,0,0,.7)}
+  #judge{position:fixed;left:50%;top:47.5%;transform:translate(-50%,-50%);z-index:4;
+    font-size:clamp(15px,2.2vw,20px);letter-spacing:.20em;text-indent:.20em;text-transform:uppercase;
+    pointer-events:none;opacity:0;white-space:nowrap;text-shadow:0 1px 8px rgba(0,0,0,.85);
+    padding:6px 18px;border-radius:999px;border:1px solid rgba(244,236,216,.20);background:rgba(8,10,30,.48)}
   #touchBtns{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));right:max(16px,env(safe-area-inset-right));display:flex;gap:9px;z-index:5}
   #touchBtns button{padding:9px 18px;font-size:11.5px;letter-spacing:.24em;text-transform:uppercase;text-indent:.24em;
     color:rgba(244,236,216,.92);background:rgba(16,16,44,.46);border:1px solid rgba(244,236,216,.28);
@@ -185,7 +187,7 @@
     #chain{font-size:8.5px;letter-spacing:.16em}
     #arrHud{font-size:9px;letter-spacing:.01em;line-height:1.5}
     #combo{max-width:64vw}
-    #arrange{top:112px;font-size:9px;letter-spacing:.10em;text-indent:.10em;max-width:96vw;white-space:nowrap;line-height:1.55;padding:6px 12px}
+    #arrange{top:calc(19.5vh + 62px);font-size:9.5px;letter-spacing:.08em;text-indent:.08em;max-width:96vw;white-space:nowrap;line-height:1.55;padding:6px 13px}
     #hint{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(12,12,38,.62)}
     .panel{backdrop-filter:blur(4px) saturate(1.15);-webkit-backdrop-filter:blur(4px) saturate(1.15)}
     .stats{grid-template-columns:repeat(3,1fr);gap:12px 10px}
@@ -194,7 +196,7 @@
     .resultBtns{flex-wrap:wrap}
     #hint{bottom:13%;font-size:13px;padding:8px 14px}
     .stats{gap:14px 22px}.stats b{font-size:24px}
-    #judge{font-size:20px;letter-spacing:.20em;text-indent:.20em}
+    #judge{font-size:14px;letter-spacing:.16em;text-indent:.16em;padding:5px 14px}
     #touchBtns{bottom:12px;right:12px}
     #chapter{font-size:11px;letter-spacing:.24em;text-indent:.24em}
     #touchBtns button{padding:8px 14px;font-size:10.5px}
@@ -228,7 +230,7 @@
 <div id="bar"></div>
 <div id="hud" class="hidden">
   <div id="score" class="hudBox">Score<b id="scoreVal">0</b></div>
-  <div id="combo" class="hudBox">Combo<b id="comboVal">0</b><div id="chain">Echo chain ○○</div><div id="arrHud">Arrangement <span class="dots">○○○○</span> Lv0 roots<br><span class="next">next at combo 2: strings</span></div></div>
+  <div id="combo" class="hudBox">Combo<b id="comboVal">0</b><div id="chain">Echo chain ○○</div><div id="arrHud">Arrangement <span class="dots">○○○○</span> Lv0 roots<br><span class="next">next combo 2 · strings</span></div></div>
 </div>
 <div id="judge"></div>
 <div id="chapter"></div>
@@ -242,8 +244,8 @@
   <div class="panel">
   <p class="eyebrow">A Rhythm Garden</p>
   <h1><span class="echo">Echo</span> <span class="bloom">Bloom</span></h1>
-  <p class="mechanic">Catch each seed as it lands in its ring — <b>every hit plays a note
-  and blooms a flower</b>, and the forgotten garden sings itself back to dawn.</p>
+  <p class="mechanic">Catch each seed in its ring — <b>every hit plays a note and blooms
+  a flower</b>, and the garden <b>re-orchestrates itself around your playing</b>.</p>
   <div class="legend" aria-hidden="true">
     <span class="step"><svg width="15" height="20" viewBox="0 0 15 20"><path d="M7.5 1 C11 6 13 9.5 13 13 a5.5 5.5 0 1 1 -11 0 C2 9.5 4 6 7.5 1Z" fill="#ffb3c8"/></svg>seed falls</span>
     <span class="arr">→</span>
@@ -260,8 +262,8 @@
     <div class="key"><span>K<small>lane 4</small></span></div>
   </div>
   <p class="small">D F J K or tap · hold long seeds · headphones recommended<br>
-  two movements, ~95s · <b style="color:#9fe8c0;font-weight:400">adaptive arrangement</b> grows as you play<br>
-  Music &amp; Rhythm · built with AI (Muse) · every note synthesised live</p>
+  strings, arpeggios &amp; <b style="color:#ffd98a;font-weight:400">your own melody returning</b> join as you play<br>
+  <span style="opacity:.75">two movements, ~95s · Music &amp; Rhythm · built with AI (Muse) · synthesised live</span></p>
   <div class="diffs">
     <button data-diff="0">Dawn · <span class="diffWord">gentle · </span>92<span class="seedWord"> seeds</span></button>
     <button data-diff="1" class="sel">Dusk · <span class="diffWord">flowing · </span>176<span class="seedWord"> seeds</span></button>
@@ -670,6 +672,11 @@ let holdsDone = 0, holdsBroken = 0, holdHintShown = false;
 /* adaptive arrangement: recent accuracy + combo drive orchestration level */
 let recent = [], arrLevel = 0, arrPeak = 0, arrangeTimer = 0;
 let playerMotif = [], motifAnnounced = false;   // your perfect notes, remembered
+let lightNotes = [], arrFlashAt = 0, gatePulseAt = 0;  // arrangement made visible
+function spawnLightNote(lane, color, kind){
+  lightNotes.push({born:performance.now(), lane, color, kind});
+  if(lightNotes.length > 24) lightNotes.splice(0, lightNotes.length - 24);
+}
 const ARR_NAMES = ['roots only', 'soft strings', 'arpeggios',
                    'heartbeat & counter-melody', 'full chorus'];
 const ARR_SHORT = ['roots', 'strings', 'arpeggios', 'counter-melody', 'full chorus'];
@@ -750,9 +757,9 @@ function startGame(){
   heldLanes.clear(); pointerLanes.clear();
   holdsDone = holdsBroken = 0; holdHintShown = false;
   recent = []; arrLevel = 0; arrPeak = 0; $('arrange').style.opacity = 0;
-  playerMotif = []; motifAnnounced = false;
+  playerMotif = []; motifAnnounced = false; lightNotes = []; arrFlashAt = 0; gatePulseAt = 0;
   for(const v of [...activeVoices]) v.stop(0.05);
-  $('results').classList.remove('reveal'); $('chapter').style.opacity = 0;
+  $('results').classList.remove('reveal'); $('chapter').style.opacity = 0; $('judge').style.opacity = 0;
   startAt = performance.now() / 1000 + DIFFS[diff].fall + 0.8;  // seeds enter from the top
   state = 'playing';
   $('title').classList.add('hidden'); $('results').classList.add('hidden');
@@ -770,7 +777,7 @@ function updateHud(){
   $('chain').textContent = 'Echo chain ' + '●'.repeat(echoChain) + '○'.repeat(Math.max(0, 2 - echoChain))
     + (waveLevel ? ' · garden Lv' + waveLevel : '');
   const nextHint = arrLevel >= 4 ? 'whole garden singing'
-    : 'next at combo ' + [2,5,10,16][arrLevel] + ': ' + ARR_SHORT[arrLevel + 1];
+    : 'next combo ' + [2,5,10,16][arrLevel] + ' · ' + ARR_SHORT[arrLevel + 1];
   $('arrHud').innerHTML = 'Arrangement <span class="dots">' + '●'.repeat(arrLevel)
     + '○'.repeat(4 - arrLevel) + '</span> Lv' + arrLevel + ' ' + ARR_SHORT[arrLevel]
     + '<br><span class="next">' + nextHint + '</span>';
@@ -805,8 +812,8 @@ function spawnFlower(lane, chainFlower, scaleMul){
 function startHold(n, perfect){
   n.headHit = true; n.holding = true; n.holdPerfect = perfect; n.holdTicks = 0;
   combo++; maxCombo = Math.max(maxCombo, combo);
-  if(perfect){ perfects++; score += 150 + combo; showJudge('Hold…', '#ffd98a'); }
-  else { goods++; score += 75 + combo; showJudge('Hold…', '#9fe8c0'); }
+  if(perfect){ perfects++; score += 150 + combo; }
+  else { goods++; score += 75 + combo; }   // no central HOLD billboard: the lane itself shows progress
   pluck(n.tone, perfect ? 0.34 : 0.24, 1.2, null, perfect ? 0.9 : 0.4, (n.lane - 1.5) * 0.42);
   n.voice = holdVoice(n.tone, n.lane);
   hideHint();
@@ -874,7 +881,7 @@ function pressLane(lane){
   /* forgiving pre-hold: pressing a little early and keeping the lane down
      catches the long seed when it arrives — holding is the gesture */
   if(best && best.hold && bestErr > 0.16 && bestErr <= 0.32 && best.time > t){
-    best.preHeld = true; showJudge('Hold…', 'rgba(244,236,216,.75)');
+    best.preHeld = true; burst(laneX(lane), hitY(), LANE_COLORS[lane], 6);
     return;
   }
   if(best && bestErr <= 0.16){
@@ -967,11 +974,17 @@ function endGame(){
     $('newBest').classList.toggle('show', prev > 0 && score > prev);
     if(score > prev) localStorage.setItem(key, score);
   }catch(e){ $('newBest').classList.remove('show'); }
-  // closing reprise: the motif returns, lifted, over a final swell
+  // closing reprise: first YOUR last perfect notes, sung back by the garden,
+  // then the garden's own motif in the dawn key over a final swell
   swell(0, 0.06, CHORDS2);
-  playMotif(0, 0.13, 340, null, 1, CHORDS2);   // reprise in the dawn key
-  setTimeout(() => bell(880, 0.10, 3.0), 4 * 340);
-  if(grade === 'S' || grade === 'A') setTimeout(() => bell(1320, 0.035, 3.0), 4 * 340 + 180);
+  const mine = playerMotif.slice(-4);
+  const motifDelay = mine.length >= 4 ? mine.length * 270 + 260 : 0;
+  if(mine.length >= 4) mine.forEach((f, i) =>
+    setTimeout(() => { if(state === 'results'){ bell(f * 2, 0.036, 2.2, null, (i - 1.5) * 0.3);
+      spawnLightNote(i, GOLD, 'mine'); } }, 240 + i * 270));
+  setTimeout(() => { if(state === 'results') playMotif(0, 0.13, 340, null, 1, CHORDS2); }, motifDelay);
+  setTimeout(() => bell(880, 0.10, 3.0), motifDelay + 4 * 340);
+  if(grade === 'S' || grade === 'A') setTimeout(() => bell(1320, 0.035, 3.0), motifDelay + 4 * 340 + 180);
 }
 
 /* ---------- accompaniment: grows with combo ---------- */
@@ -982,7 +995,7 @@ function accompaniment(t){
   if(beatIdx !== lastBeat && beatIdx >= 0 && t < chart.duration - 2){
     lastBeat = beatIdx;
     pluck(beatIdx % 4 === 0 ? 196 : 147, beatIdx % 4 === 0 ? 0.075 : 0.04, 0.14, 'accomp');
-    if(arrLevel >= 3 || climaxNow){ if(beatIdx % 4 === 0) kick(0.16); }
+    if(arrLevel >= 3 || climaxNow){ if(beatIdx % 4 === 0){ kick(0.16); gatePulseAt = performance.now(); } }  // heartbeat you can see in the gate
     if(arrLevel >= 2 && beatIdx % 2 === 1 && !isBreathBar(barNow)) pluck(392, 0.038, 0.12, 'accomp');
     if(arrLevel >= 3 && !isBreathBar(barNow)){ shaker(0.020);
       setTimeout(() => { if(state === 'playing') shaker(0.013); }, chart.beat * 500); }
@@ -1006,8 +1019,11 @@ function accompaniment(t){
     arrLevel += up ? Math.min(2, target - arrLevel) : -1;
     arrPeak = Math.max(arrPeak, arrLevel);
     if(up){ showArrange('♪ ' + ARR_NAMES[arrLevel] + ' join · Lv' + arrLevel + '/4');
-      /* the growth is heard, not just labelled: two soft bells climb the chord */
-      if(bar > 0){ bell(chord.tones[2] * 2, 0.040, 1.8, 'accomp', -0.25);
+      arrFlashAt = performance.now();            // harp strings sweep in the gate
+      for(let i = 0; i < 4; i++) setTimeout(() => { if(state === 'playing') spawnLightNote(i, LANE_COLORS[i], 'arp'); }, i * 110);
+      /* the growth is heard, not just labelled: root body + two bells climb the chord */
+      if(bar > 0){ pluck(chord.root * 2, 0.030, 1.6, 'accomp', 0.5);
+        bell(chord.tones[2] * 2, 0.040, 1.8, 'accomp', -0.25);
         setTimeout(() => { if(state === 'playing') bell(chord.tones[3] * 2, 0.038, 2.0, 'accomp', 0.25); }, chart.beat * 500); } }
     else showArrange('garden eases · Lv' + arrLevel + ' ' + ARR_NAMES[arrLevel]);
     updateHud();
@@ -1029,7 +1045,8 @@ function accompaniment(t){
   if(arrLevel >= 2 && !breath){                                  // arpeggio figure varies bar to bar
     const fig = [[0,1,2,3],[3,2,1,2],[0,2,1,3],[2,3,1,2],[3,1,2,0]][bar % 5];
     fig.forEach((deg,i) =>
-      setTimeout(() => { if(state === 'playing') pluck(chord.tones[deg] * 2, 0.072, 1.1, 'accomp', 0.55, (deg - 1.5) * 0.3); }, i * chart.beat * 500));
+      setTimeout(() => { if(state === 'playing'){ pluck(chord.tones[deg] * 2, 0.072, 1.1, 'accomp', 0.55, (deg - 1.5) * 0.3);
+        spawnLightNote(deg, LANE_COLORS[deg], 'arp'); } }, i * chart.beat * 500));  // each arpeggio note flies gate->pool
   }
   if(arrLevel >= 3 && !breath){                                  // counter-answer
     if(playerMotif.length >= 4){
@@ -1039,12 +1056,15 @@ function accompaniment(t){
         showArrange('♪ your melody returns in the counter-line'); }
       const mine = playerMotif.slice(-4);
       [mine[bar % 4], mine[(bar + 2) % 4]].forEach((f,i) =>
-        setTimeout(() => { if(state === 'playing') bell(f * 2, 0.042, 1.7, 'accomp', i ? 0.35 : -0.35); },
+        setTimeout(() => { if(state === 'playing'){ bell(f * 2, 0.055, 1.9, 'accomp', i ? 0.4 : -0.4);
+            bell(f * 3, 0.020, 1.6, 'accomp', i ? 0.4 : -0.4);   // fifth halo: unmistakably *your* line returning
+            spawnLightNote(i ? 2 : 1, GOLD, 'mine'); } },
                    (i * 2 + 1) * chart.beat * 1000));
     } else {
       const answers = [[3,2],[2,3],[3,1],[2,1],[1,3]];
       answers[bar % 5].forEach((d,i) =>
-        setTimeout(() => { if(state === 'playing') bell(chord.tones[d] * 2, 0.044, 1.6, 'accomp', (d - 1.5) * 0.3); },
+        setTimeout(() => { if(state === 'playing'){ bell(chord.tones[d] * 2, 0.044, 1.6, 'accomp', (d - 1.5) * 0.3);
+            spawnLightNote(d, LANE_COLORS[d], 'arp'); } },
                    (i * 2 + 1) * chart.beat * 1000));
     }
   }
@@ -1492,7 +1512,7 @@ function renderBackground(warm, growth, lit){
     b.closePath(); b.fill();
   }
   /* moon: clear of the right branch, layered halo, textured disc */
-  const mx = W*(mob?0.755:0.735), my = H*0.145, mr = Math.min(38, Math.max(24, W*0.030));
+  const mx = W*(mob?0.755:0.735), my = H*(mob?0.190:0.145), mr = Math.min(38, Math.max(24, W*0.030));  // mobile: moon below HUD
   for(const [rr, al] of [[6.2,0.09],[3.8,0.15],[2.1,0.28]]){
     const g = b.createRadialGradient(mx,my,mr*0.4,mx,my,mr*rr);
     g.addColorStop(0, `rgba(255,240,200,${al*(1-wn*0.35)})`); g.addColorStop(1,'rgba(255,240,200,0)');
@@ -2130,6 +2150,37 @@ function draw(now){
       ctx.beginPath(); ctx.arc(gx, gy, gr + age*gr*0.9, 0, 6.29); ctx.stroke();
     }
   }
+  /* the gate is a harp: strings appear as the arrangement grows
+     (Lv1 three strings -> Lv4 nine), sweep bright on a level-up,
+     and breathe with the Lv3 heartbeat — orchestration you can see */
+  if(state !== 'results'){
+    const {gx, gy, gr} = gateGeom();
+    const lv = state === 'title' ? 2 : arrLevel;
+    if(lv >= 1){
+      const nStr = 1 + lv * 2;
+      const flashAge = arrFlashAt ? (now - arrFlashAt) / 1400 : 9;
+      ctx.save(); ctx.lineCap = 'round';
+      for(let i = 0; i < nStr; i++){
+        const fx = nStr === 1 ? 0 : (i / (nStr - 1) - 0.5) * 1.36;
+        const x = gx + fx * gr * 0.72;
+        const halfH = Math.sqrt(Math.max(0.05, 1 - Math.pow(fx * 0.72, 2))) * gr * 0.80;
+        const sweep = flashAge < 1 ? Math.max(0, 1 - Math.abs(flashAge * 1.3 - i / nStr) * 4) : 0;
+        const vib = Math.sin(now * 0.011 + i * 1.7) * (1.2 + lv * 0.5);
+        ctx.strokeStyle = `rgba(255,226,170,${0.13 + lv * 0.045 + sweep * 0.55})`;
+        ctx.lineWidth = 1.1 + sweep * 1.6;
+        ctx.beginPath(); ctx.moveTo(x, gy - halfH);
+        ctx.quadraticCurveTo(x + vib, gy, x, gy + halfH); ctx.stroke();
+        ctx.fillStyle = `rgba(255,240,200,${0.35 + sweep * 0.6})`;
+        ctx.beginPath(); ctx.arc(x, gy + halfH, 1.8 + sweep * 2.2, 0, 6.29); ctx.fill();
+      }
+      ctx.restore();
+    }
+    if(gatePulseAt && now - gatePulseAt >= 0 && now - gatePulseAt < 900){
+      const age = (now - gatePulseAt) / 900;
+      ctx.strokeStyle = `rgba(255,179,200,${0.40 * (1 - age)})`; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(gx, gy, gr * (0.92 + age * 0.38), 0, 6.29); ctx.stroke();
+    }
+  }
   /* title attract demo: seeds fall, land in their rings, bloom — the whole
      mechanic in one loop, before the judge presses anything */
   if(state === 'title'){
@@ -2247,13 +2298,13 @@ function draw(now){
         ctx.beginPath(); ctx.moveTo(x - wdt/2, y); ctx.lineTo(x + wdt/2, y); ctx.stroke();
       }
     }
-    if(inSong && arrLevel >= 2){                       // the arrangement made visible:
+    if(inSong && arrLevel >= 1){                       // the arrangement made visible:
       const {gx, gy, gr} = gateGeom();                 // strings of light from gate to pools
       for(let i = 0; i < 4; i++){
         const bx = laneX(i), col = LANE_COLORS[i];
         const vib = Math.sin(now * 0.006 + i * 1.9) * (2 + arrLevel);
-        ctx.strokeStyle = rgba(col, 0.05 + arrLevel * 0.022 + pulse * 0.03);
-        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = rgba(col, 0.07 + arrLevel * 0.030 + pulse * 0.03);
+        ctx.lineWidth = 1.4;
         ctx.beginPath(); ctx.moveTo(gx + (i - 1.5) * gr * 0.34, gy + gr * 0.72);
         ctx.quadraticCurveTo((gx + bx)/2 + vib, (gy + hy2)/2, bx, hy2 - 8); ctx.stroke();
         const p = (now * 0.00022 + i * 0.25) % 1;      // a note of light travelling the string
@@ -2261,6 +2312,40 @@ function draw(now){
         const sy = gy + gr * 0.72 + (hy2 - 8 - gy - gr * 0.72) * p * p;
         ctx.fillStyle = rgba(col, 0.55 * Math.sin(p * 3.14));
         ctx.beginPath(); ctx.arc(sx, sy, 2.2, 0, 6.29); ctx.fill();
+      }
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+  /* light notes: every arpeggio / counter-melody note flies from the
+     gate harp to its pool; YOUR returning melody flies gold and larger */
+  if(lightNotes.length){
+    const {gx, gy, gr} = gateGeom(), hy3 = hitY();
+    lightNotes = lightNotes.filter(ln => now - ln.born < 1150);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    for(const ln of lightNotes){
+      const p = Math.min(1, (now - ln.born) / 900), e = p * p * (3 - 2 * p);
+      const tx = ln.kind === 'mine' ? W / 2 + (ln.lane - 1.5) * laneSpacing() * 0.55 : laneX(ln.lane);
+      const ty = ln.kind === 'mine' ? hy3 - 86 : hy3 - 10;
+      const sx = gx + (ln.lane - 1.5) * gr * 0.30, sy = gy + gr * 0.55;
+      const cxp = (sx + tx) / 2, cyp = (sy + ty) / 2 - H * 0.05;
+      const pos = q => [ (1-q)*(1-q)*sx + 2*(1-q)*q*cxp + q*q*tx,
+                         (1-q)*(1-q)*sy + 2*(1-q)*q*cyp + q*q*ty ];
+      const [x, y] = pos(e), [px2, py2] = pos(Math.max(0, e - 0.16));
+      const fade = Math.sin(Math.min(1, p) * Math.PI);
+      ctx.strokeStyle = rgba(ln.color, 0.55 * fade);
+      ctx.lineWidth = ln.kind === 'mine' ? 3.2 : 2.2;
+      ctx.beginPath(); ctx.moveTo(px2, py2); ctx.lineTo(x, y); ctx.stroke();
+      const gs = (ln.kind === 'mine' ? 74 : 50) * (0.6 + fade * 0.6);
+      ctx.globalAlpha = 0.75 * fade;
+      ctx.drawImage(glowSprite(ln.color), x - gs/2, y - gs/2, gs, gs);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#fff8e6';
+      ctx.beginPath(); ctx.arc(x, y, ln.kind === 'mine' ? 4.2 : 3.0, 0, 6.29); ctx.fill();
+      if(p > 0.82){                                   // arrival ring at the pool
+        const ra = (p - 0.82) / 0.18;
+        ctx.strokeStyle = rgba(ln.color, 0.65 * (1 - ra)); ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.ellipse(tx, ty + (ln.kind === 'mine' ? 76 : 0),
+          14 + ra * 46, (14 + ra * 46) * 0.36, 0, 0, 6.29); ctx.stroke();
       }
     }
     ctx.restore(); ctx.globalAlpha = 1;
@@ -2451,8 +2536,17 @@ function draw(now){
             ctx.save(); ctx.translate(bx2, hitY() - 34); ctx.rotate(Math.sin(now*0.002)*0.08);
             ctx.drawImage(flowerSprites[n.lane][1], -fs2/2, -fs2/2, fs2, fs2);
             ctx.restore();
-            ctx.strokeStyle = 'rgba(255,217,138,.9)'; ctx.lineWidth = 3;
+            ctx.strokeStyle = 'rgba(255,217,138,.95)'; ctx.lineWidth = 3.4;
             ctx.beginPath(); ctx.arc(bx2, hitY() - 34, fs2*0.56, -Math.PI/2, -Math.PI/2 + prog2*6.283); ctx.stroke();
+            /* progress written on the pool itself + a small in-lane pill,
+               so the lanes and falling seeds are never covered */
+            const prx = laneHalf() * 1.02;
+            ctx.strokeStyle = 'rgba(244,236,216,.28)'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.ellipse(bx2, hitY(), prx, prx*0.36, 0, 0, 6.29); ctx.stroke();
+            ctx.strokeStyle = rgba(col, 0.95); ctx.lineWidth = 4.4; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.ellipse(bx2, hitY(), prx, prx*0.36, 0,
+              -Math.PI/2, -Math.PI/2 + prog2*6.283); ctx.stroke();
+
           }
           ctx.globalAlpha = fade;
         }
@@ -2635,6 +2729,25 @@ function draw(now){
     ctx.restore(); ctx.globalAlpha = 1;
   }
   drawConductor(now, t);
+  /* hold pill on the top layer: never buried under seeds or the conductor */
+  if(inSong && chart) for(const n of chart.notes){
+    if(!n.holding) continue;
+    const prog3 = Math.min(1, Math.max(0, (t - n.time) / n.hold));
+    const fs3 = 20 + prog3 * 50, bx3 = laneX(n.lane);
+    const label = n.slideLane != null && !n.slid
+      ? (n.slideLane > n.lane ? 'HOLD · SLIDE →' : '← SLIDE · HOLD') : 'HOLD';
+    ctx.font = '600 10px Georgia'; ctx.textAlign = 'center';
+    const lw3 = ctx.measureText(label).width + 22;
+    const ly3 = hitY() - 34 - fs3*0.56 - 26;
+    const px4 = Math.max(lw3/2 + 6, Math.min(W - lw3/2 - 6, bx3 - lw3/2 - 30));
+    ctx.fillStyle = 'rgba(7,9,28,.78)';
+    ctx.beginPath();
+    if(ctx.roundRect) ctx.roundRect(px4 - lw3/2, ly3 - 11, lw3, 22, 11);
+    else ctx.rect(px4 - lw3/2, ly3 - 11, lw3, 22);
+    ctx.fill();
+    ctx.strokeStyle = rgba(LANE_COLORS[n.lane], 0.75); ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#fff6e2'; ctx.fillText(label, px4, ly3 + 3.5);
+  }
   /* swaying foreground grass (branches are baked into the backdrop) */
   const veg = 1 + growth*0.4;
   const waveSway = (wavePulseAt && now-wavePulseAt >= 0 && now-wavePulseAt < 1500)
