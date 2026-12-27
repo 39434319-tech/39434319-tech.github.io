@@ -247,10 +247,6 @@
   <p class="mechanic">Catch each seed in its ring — <b>every hit plays a note and blooms
   a flower</b>, and the garden <b>re-orchestrates itself around your playing</b>.</p>
   <div class="legend" aria-hidden="true">
-    <span class="step"><svg width="15" height="20" viewBox="0 0 15 20"><path d="M7.5 1 C11 6 13 9.5 13 13 a5.5 5.5 0 1 1 -11 0 C2 9.5 4 6 7.5 1Z" fill="#ffb3c8"/></svg>seed falls</span>
-    <span class="arr">→</span>
-    <span class="step"><svg width="26" height="16" viewBox="0 0 26 16"><ellipse cx="13" cy="8" rx="11" ry="5.5" fill="none" stroke="#9fe8c0" stroke-width="2"/></svg>catch on the beat</span>
-    <span class="arr">→</span>
     <span class="step"><svg width="18" height="18" viewBox="0 0 18 18"><g fill="#ffb3c8"><circle cx="9" cy="4" r="3.2"/><circle cx="14" cy="9" r="3.2"/><circle cx="9" cy="14" r="3.2"/><circle cx="4" cy="9" r="3.2"/></g><circle cx="9" cy="9" r="2.4" fill="#ffd98a"/></svg>note + bloom</span>
     <span class="step"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke="#ffd98a" stroke-width="2"/><circle cx="9" cy="9" r="2.6" fill="#fff6e2"/></svg>gold echo ×2 = Bloom Wave</span>
     <span class="step"><svg width="14" height="22" viewBox="0 0 14 22"><rect x="5.5" y="1" width="3" height="13" rx="1.5" fill="#a8c8ff"/><path d="M7 13 C10 16 11 18 11 19.5 a4 4 0 1 1 -8 0 C3 18 4 16 7 13Z" fill="#a8c8ff"/></svg>long seed = hold · bent vine = slide</span>
@@ -261,9 +257,8 @@
     <div class="key"><span>J<small>lane 3</small></span></div>
     <div class="key"><span>K<small>lane 4</small></span></div>
   </div>
-  <p class="small">D F J K or tap · hold long seeds · headphones recommended<br>
-  strings, arpeggios &amp; <b style="color:#ffd98a;font-weight:400">your own melody returning</b> join as you play<br>
-  <span style="opacity:.75">two movements, ~95s · Music &amp; Rhythm · built with AI (Muse) · synthesised live</span></p>
+  <p class="small">strings, arpeggios &amp; <b style="color:#ffd98a;font-weight:400">your own melody returning</b> join as you play<br>
+  <span style="opacity:.75">two movements, ~95s · headphones recommended · built with AI (Muse)</span></p>
   <div class="diffs">
     <button data-diff="0">Dawn · <span class="diffWord">gentle · </span>92<span class="seedWord"> seeds</span></button>
     <button data-diff="1" class="sel">Dusk · <span class="diffWord">flowing · </span>176<span class="seedWord"> seeds</span></button>
@@ -452,7 +447,7 @@ function buildChart(d){
 /* ---------- audio ---------- */
 let AC = null, master = null, leadBus = null, accompBus = null, muted = false;
 let reverbSend = null;
-const MASTER_GAIN = 0.62;   // headroom for reverb + layered partials, verified offline
+const MASTER_GAIN = 0.60;   // headroom for reverb + layered partials, verified offline
 function initAudio(){
   if(AC) { if(AC.state === 'suspended') AC.resume(); return; }
   try{ AC = new (window.AudioContext || window.webkitAudioContext)(); }
@@ -500,9 +495,9 @@ function initAudio(){
   leadBus.connect(delay); delay.connect(damp); damp.connect(fb); fb.connect(delay);
   delay.connect(wet); wet.connect(master);
 }
-function pluck(freq, vol, dur, bus, bright, pan){
+function pluck(freq, vol, dur, bus, bright, pan, delay){
   if(!AC || muted) return;
-  const t = AC.currentTime, br = bright == null ? 0.6 : bright;
+  const t = AC.currentTime + (delay || 0), br = bright == null ? 0.6 : bright;
   const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain();
   const f = AC.createBiquadFilter(); f.type = 'lowpass';
   f.frequency.value = 700 + br * 5200; f.Q.value = 0.4;
@@ -530,9 +525,9 @@ function pluck(freq, vol, dur, bus, bright, pan){
 }
 /* glass bell: inharmonic partials, reserved for Perfect / echo / motif —
    the timbre that means "the garden answered" */
-function bell(freq, vol, dur, bus, pan){
+function bell(freq, vol, dur, bus, pan, delay){
   if(!AC || muted) return;
-  const t = AC.currentTime, g = AC.createGain();
+  const t = AC.currentTime + (delay || 0), g = AC.createGain();
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(vol, t + 0.008);
   g.gain.exponentialRampToValueAtTime(0.0001, t + (dur || 1.8));
@@ -547,9 +542,9 @@ function bell(freq, vol, dur, bus, pan){
   }
 }
 let noiseBuf = null;
-function kick(vol){
+function kick(vol, delay){
   if(!AC || muted) return;
-  const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  const t = AC.currentTime + (delay || 0), o = AC.createOscillator(), g = AC.createGain();
   o.type = 'sine';
   o.frequency.setValueAtTime(130, t);
   o.frequency.exponentialRampToValueAtTime(48, t + 0.16);
@@ -658,6 +653,18 @@ function thud(vol){
   g.gain.setValueAtTime(vol == null ? 0.10 : vol, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
   o.connect(g); g.connect(accompBus); o.start(t); o.stop(t + 0.25);
+}
+
+/* sidechain-style duck: the accompaniment bed dips for a beat so a
+   foreground event (your returning melody, a new layer entering) is
+   heard against cleared space — contrast, not raw volume, and the
+   peak goes down, not up */
+function duckAccomp(depth, holdSec, delay){
+  if(!AC || !accompBus) return;
+  const t = AC.currentTime + (delay || 0), g = accompBus.gain;
+  g.cancelScheduledValues(t);
+  g.setTargetAtTime(depth, t, 0.03);
+  g.setTargetAtTime(0.6, t + (holdSec || 0.45), 0.20);
 }
 
 /* ---------- game state ---------- */
@@ -1021,15 +1028,31 @@ function accompaniment(t){
     if(up){ showArrange('♪ ' + ARR_NAMES[arrLevel] + ' join · Lv' + arrLevel + '/4');
       arrFlashAt = performance.now();            // harp strings sweep in the gate
       for(let i = 0; i < 4; i++) setTimeout(() => { if(state === 'playing') spawnLightNote(i, LANE_COLORS[i], 'arp'); }, i * 110);
-      /* the growth is heard, not just labelled: root body + two bells climb the chord */
-      if(bar > 0){ pluck(chord.root * 2, 0.030, 1.6, 'accomp', 0.5);
-        bell(chord.tones[2] * 2, 0.040, 1.8, 'accomp', -0.25);
-        setTimeout(() => { if(state === 'playing') bell(chord.tones[3] * 2, 0.038, 2.0, 'accomp', 0.25); }, chart.beat * 500); } }
-    else showArrange('garden eases · Lv' + arrLevel + ' ' + ARR_NAMES[arrLevel]);
+      /* the growth is heard, not just labelled: the bed dips for a beat,
+         then each layer enters with its own signature — strings swell,
+         arpeggios arrive as a harp glissando up the chord, the heartbeat
+         lands lub-dub, full chorus rings its fifth — so a listener can
+         name which layer just joined without reading the toast */
+      if(bar > 0){ duckAccomp(0.46, 0.40);
+        pluck(chord.root * 2, 0.030, 1.6, 'accomp', 0.5);
+        if(arrLevel === 1) chord.tones.forEach(f => pad(f, 2.6, 0.015));
+        else if(arrLevel === 2) chord.tones.forEach((f, i) =>
+          pluck(f * 2, 0.050, 1.1, 'accomp', 0.72, (i - 1.5) * 0.34, i * 0.075));
+        else if(arrLevel === 3){ kick(0.16); kick(0.10, chart.beat * 0.5);
+          gatePulseAt = performance.now(); }
+        else if(arrLevel >= 4){ bell(chord.tones[1] * 2, 0.042, 2.0, 'accomp', -0.3);
+          bell(chord.tones[3] * 2, 0.040, 2.2, 'accomp', 0.3, chart.beat * 0.5); }
+        bell(chord.tones[2] * 2, 0.038, 1.8, 'accomp', -0.25, chart.beat);
+        bell(chord.tones[3] * 2, 0.036, 2.0, 'accomp', 0.25, chart.beat * 1.5); } }
+    else { showArrange('garden eases · Lv' + arrLevel + ' ' + ARR_NAMES[arrLevel]);
+      /* thinning is composed too: two bells step down the chord, so a
+         layer leaving sounds like the garden exhaling, not a dropout */
+      if(bar > 0){ bell(chord.tones[2] * 2, 0.032, 1.8, 'accomp', 0.2);
+        bell(chord.tones[1] * 2, 0.028, 2.0, 'accomp', -0.2, chart.beat * 0.5); } }
     updateHud();
   }
   if(breath && !levelChanged) showArrange('· breathing space ·');
-  pad(chord.root, chart.beat * 4.2, breath ? 0.05 : climax ? 0.095 : 0.07);
+  pad(chord.root, chart.beat * 4.2, breath ? 0.05 : climax ? 0.088 : 0.07);
   if(bar === DIFFS[diff].bars / 2){                               // the modulation, announced by the motif
     playMotif(0, 0.09, chart.beat * 500, 'accomp', 1, CHORDS2);
     swell(0, 0.055, CHORDS2);
@@ -1041,11 +1064,11 @@ function accompaniment(t){
   }
   else if(bar % 4 === 0 && bar > 0)
     playMotif(bar % 4, 0.045, chart.beat * 500, 'accomp', 1, set);
-  if(arrLevel >= 1 || climax) chord.tones.forEach(f => pad(f, chart.beat * 4.2, breath ? 0.012 : climax ? 0.024 : 0.020));
+  if(arrLevel >= 1 || climax) chord.tones.forEach(f => pad(f, chart.beat * 4.2, breath ? 0.012 : climax ? 0.020 : 0.016));
   if(arrLevel >= 2 && !breath){                                  // arpeggio figure varies bar to bar
     const fig = [[0,1,2,3],[3,2,1,2],[0,2,1,3],[2,3,1,2],[3,1,2,0]][bar % 5];
     fig.forEach((deg,i) =>
-      setTimeout(() => { if(state === 'playing'){ pluck(chord.tones[deg] * 2, 0.072, 1.1, 'accomp', 0.55, (deg - 1.5) * 0.3);
+      setTimeout(() => { if(state === 'playing'){ pluck(chord.tones[deg] * 2, 0.068, 1.1, 'accomp', 0.55, (deg - 1.5) * 0.3);
         spawnLightNote(deg, LANE_COLORS[deg], 'arp'); } }, i * chart.beat * 500));  // each arpeggio note flies gate->pool
   }
   if(arrLevel >= 3 && !breath){                                  // counter-answer
@@ -1055,11 +1078,15 @@ function accompaniment(t){
       if(!motifAnnounced){ motifAnnounced = true;
         showArrange('♪ your melody returns in the counter-line'); }
       const mine = playerMotif.slice(-4);
-      [mine[bar % 4], mine[(bar + 2) % 4]].forEach((f,i) =>
-        setTimeout(() => { if(state === 'playing'){ bell(f * 2, 0.055, 1.9, 'accomp', i ? 0.4 : -0.4);
-            bell(f * 3, 0.020, 1.6, 'accomp', i ? 0.4 : -0.4);   // fifth halo: unmistakably *your* line returning
-            spawnLightNote(i ? 2 : 1, GOLD, 'mine'); } },
-                   (i * 2 + 1) * chart.beat * 1000));
+      [mine[bar % 4], mine[(bar + 2) % 4]].forEach((f,i) => {
+        const at = (i * 2 + 1) * chart.beat;
+        /* YOUR line sits on the lead bus (the garden's own answers stay
+           on the accompaniment bus) and the bed ducks under it, so the
+           return reads as a soloist stepping forward, not another pad */
+        duckAccomp(0.40, 0.45, at);
+        bell(f * 2, 0.048, 1.9, null, i ? 0.55 : -0.55, at);
+        bell(f * 3, 0.016, 1.6, null, i ? 0.55 : -0.55, at);   // fifth halo: unmistakably *your* line returning
+        setTimeout(() => { if(state === 'playing') spawnLightNote(i ? 2 : 1, GOLD, 'mine'); }, at * 1000); });
     } else {
       const answers = [[3,2],[2,3],[3,1],[2,1],[1,3]];
       answers[bar % 5].forEach((d,i) =>
