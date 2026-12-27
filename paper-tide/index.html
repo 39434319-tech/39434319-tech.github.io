@@ -57,8 +57,8 @@ button{pointer-events:auto;font:inherit;cursor:pointer;transition:all .25s}
 #hint{position:absolute;bottom:68px;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;text-align:center;font-size:12px;letter-spacing:.24em;text-transform:uppercase;
  pointer-events:none;text-shadow:0 2px 12px #000;opacity:0;transition:opacity .8s;padding:7px 18px;color:rgba(226,244,240,.94);z-index:4;
  border-radius:999px;background:rgba(3,22,32,.40);border:1px solid rgba(244,234,210,.14)}
-#toast{position:absolute;bottom:24px;left:50%;width:max-content;max-width:92vw;text-align:center;font-size:18px;font-style:italic;letter-spacing:.06em;
- pointer-events:none;text-shadow:0 2px 16px #000,0 0 34px rgba(255,205,120,.35);opacity:0;transform:translate(-50%,8px);
+#toast{position:absolute;top:14vh;left:50%;width:max-content;max-width:92vw;text-align:center;font-size:18px;font-style:italic;letter-spacing:.06em;
+ pointer-events:none;text-shadow:0 2px 16px #000,0 0 34px rgba(255,205,120,.35);opacity:0;transform:translate(-50%,-8px);
  transition:opacity .7s,transform .7s;padding:7px 20px;color:#ffedc4;z-index:4;
  border-radius:999px;background:rgba(3,22,32,.44);border:1px solid rgba(255,227,174,.18)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
@@ -68,7 +68,7 @@ button{pointer-events:auto;font:inherit;cursor:pointer;transition:all .25s}
  #time{font-size:27px}
  .card{padding:30px 24px 26px;border-radius:24px}
  .card p{font-size:15px}.how{gap:7px}.how div{font-size:11px}
- #toast{bottom:92px;font-size:16px}#hint{bottom:66px;font-size:10.5px;line-height:1.9}
+ #toast{top:14vh;font-size:16px}#hint{bottom:66px;font-size:10.5px;line-height:1.9}
 }
 
 /* ---- v4 poster finish ---- */
@@ -96,6 +96,7 @@ button{pointer-events:auto;font:inherit;cursor:pointer;transition:all .25s}
 @media(max-height:520px){.how{display:none}.small{display:none}.card p{font-size:13.5px}}
 @media(max-height:700px){#panel.center .small{display:none}}
 @media(min-width:761px){#hint{bottom:auto;top:22px}}
+@media(max-height:700px){#toast{top:64px}}
 @media(max-width:560px){
  .card:before{inset:7px;border-radius:18px}
  .stats b{font-size:25px}
@@ -269,7 +270,8 @@ addEventListener('resize',()=>{const ow=W,oh=H;resize();
     for(const q of world.pools){q.x*=sx;q.y*=sy;}
     for(const is of world.isles){is.x*=sx;is.y*=sy;}
     if(boat){boat.x*=sx;boat.y*=sy;}
-    for(const s of strokes){s.x*=sx;s.y*=sy;s.r=PAINT.strokeRadius(W,H);}}buildDecor();});
+    for(const s of strokes){s.x*=sx;s.y*=sy;s.r=PAINT.strokeRadius(W,H);}
+    for(const q of memTrail){q.x*=sx;q.y*=sy;}}buildDecor();});
 
 /* ---- layered watercolor scenery ----
    Design language (principles borrowed, nothing copied): one
@@ -852,6 +854,7 @@ let state='menu',world=null,boat=null,strokes=[],parts=[],wake=[],wind={x:0,y:0}
 let t=0,timeLeft=90,got=0,score=0,hull=3,invuln=0,muted=false,paused=false,last=0,seed=7;
 let rings=[],pulse=0,pulseX=0,pulseY=0,fadeT=0;
 let flyers=[],pathPts=[],pathT=0,ceremony=null,ceremonyTimer=0,touchTaught=false,attractT=0;
+let memTrail=[]; /* v10: where each memory was found, in order */
 let best=0;try{best=+(localStorage.getItem('paper-tide-best')||0)}catch(e){}
 const VOYAGES=[20261221,7,12345,987654];let voyage=0;
 $('best').textContent=best?('Best '+best):'';
@@ -1070,8 +1073,17 @@ function makeAudio(ctx){
     duck(when);setPad(.14,when,1);
     [4,3,2,0].forEach((n,i)=>pluck(NOTES[n]/2,.15,2.0,when+i*.30,0));
     pluck(110,.07,3.0,when+1.25,0);}
+  /* v10 memory bloom: at each chapter shell (4th/8th/11th) the
+     chapter's four motif notes return, very quiet and an octave
+     up, staggered like stars lighting one by one — the phrase
+     remembering itself. Capped low; measured offline. */
+  function bloom(idx,when=ctx.currentTime){
+    const from=Math.max(0,idx-3);
+    for(let i=from;i<=idx;i++)
+      pluck(NOTES[MOTIF[i]]*2,.026,2.4,when+(i-from)*.17,(i%2?-.3:.3));
+    pluck(ROOTS[idx]/2,.030,3.0,when+.1,0);}
   return{master,comp,clip,sea,duck,pluck,thud,shell,whoosh,setPad,setSea,padGain,verbG,
-    setWind,setRumble,setTension,tenG,bird,victory,lose,foam,windG,rumG};
+    setWind,setRumble,setTension,tenG,bird,victory,lose,foam,windG,rumG,bloom};
 }
 let AC=null,AU=null;
 function audio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){AC=null;return;}
@@ -1081,6 +1093,7 @@ function pluck(freq,vol=.22,dur=1.4){if(!AC||muted)return;AU.pluck(freq,vol,dur)
 function shellNote(idx,pan=0){if(!AC||muted)return;
   AU.shell(NOTES[MOTIF[clamp(idx,0,11)]],AC.currentTime,1,clamp(idx,0,11),pan);
   AU.setPad((idx+1)/12,AC.currentTime,Math.floor(clamp(idx,0,11)/3));
+  if(idx===3||idx===7||idx===10)AU.bloom(idx,AC.currentTime+.95);
   if(idx===10){AU.bird(AC.currentTime+.9,-.45);AU.bird(AC.currentTime+1.6,.4);}}
 function setMuted(m){muted=m;
   if(AU){const t=AC.currentTime;AU.master.gain.cancelScheduledValues(t);
@@ -1098,7 +1111,7 @@ function newGame(){
   if(document.activeElement)document.activeElement.blur();
   seed=VOYAGES[voyage++%VOYAGES.length]; world=makeWorld(seed,W,H);
   boat={x:W/2,y:H/2,vx:0,vy:0,ang:-Math.PI/2};
-  strokes=[];parts=[];wake=[];rings=[];flyers=[];pathPts=[];pathT=0;ceremony=null;touchTaught=false;
+  strokes=[];parts=[];wake=[];rings=[];flyers=[];pathPts=[];pathT=0;ceremony=null;touchTaught=false;memTrail=[];
   pulse=0;fadeT=1;t=0;timeLeft=90;got=0;score=0;hull=3;invuln=0;paused=false;
   if(AU){AU.setPad(0,AC?AC.currentTime:0,0);AU.setWind(0);AU.setRumble(0);AU.setTension(0);
     if(AC&&!muted){const t0=AC.currentTime+.06; /* quiet opening: first breath of the motif */
@@ -1306,6 +1319,7 @@ function update(dt){
       shellNote(got-1,clamp(sh.x/W*2-1,-1,1)*.6);
       rings.push({x:sh.x,y:sh.y,life:1});pulse=1;pulseX=sh.x;pulseY=sh.y;
       flyers.push({sx:sh.x,sy:sh.y,x:sh.x,y:sh.y,u:0,idx:got-1});
+      memTrail.push({x:sh.x,y:sh.y,idx:got-1,born:t});
       for(let i=0;i<16;i++){const a=Math.random()*TAU;
         parts.push({x:sh.x,y:sh.y,vx:Math.cos(a)*70,vy:Math.sin(a)*70,life:1,r:2,gold:true});}
       for(let i=0;i<3;i++)
@@ -1686,12 +1700,45 @@ function draw(){
   const key=bucket+'_'+W+'x'+H+'_'+DPR;
   if(seaKey!==key){seaKey=key;buildSea(bucket/8);}
   ctx.drawImage(seaCache,0,0,W,H);
+  /* v10 memory constellation: twelve star-slots arc over the
+     ridge; each shell gathered lights its star for the rest of
+     the voyage, so the twelve memories accumulate in the sky
+     while she sails — not only on the results chart. Faint
+     slots show what is still missing. Play/over only; the menu
+     stays clean. Arc sits below the hint pill, above the shell
+     band (shells never spawn above .24H), clear of HUD corners
+     and the moon. */
+  if(state!=='menu'){
+    const x0=W<560?W*.16:W*.30,x1=W<560?W*.84:W*.70;
+    const starAt=i=>[lerp(x0,x1,i/11),H*(.155-.06*Math.sin(Math.PI*i/11))];
+    ctx.lineCap='round';
+    ctx.strokeStyle='rgba(255,227,174,.10)';ctx.lineWidth=1;ctx.beginPath();
+    for(let i=0;i<12;i++){const[px,py]=starAt(i);i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+    ctx.stroke();
+    if(got>1){ctx.strokeStyle='rgba(255,227,174,.38)';ctx.lineWidth=1.2;ctx.beginPath();
+      for(let i=0;i<got;i++){const[px,py]=starAt(i);i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+      ctx.stroke();}
+    const lastBorn=memTrail.length?memTrail[memTrail.length-1].born:-9;
+    for(let i=0;i<12;i++){const[px,py]=starAt(i);
+      if(i<got){
+        const flare=i===got-1?clamp(1-(t-lastBorn)/1.2,0,1):0;
+        const tw=.82+.18*Math.sin(t*2.4+i*1.7),r=(4.6+flare*3.4)*tw;
+        ctx.globalAlpha=.30+.45*flare;
+        const gs=34+flare*46;ctx.drawImage(glowWarm,px-gs/2,py-gs/2,gs,gs);
+        ctx.globalAlpha=1;ctx.fillStyle='#ffe9bd';ctx.beginPath();
+        ctx.moveTo(px,py-r);ctx.quadraticCurveTo(px,py,px+r,py);
+        ctx.quadraticCurveTo(px,py,px,py+r);ctx.quadraticCurveTo(px,py,px-r,py);
+        ctx.quadraticCurveTo(px,py,px,py-r);ctx.fill();
+        ctx.fillStyle='#fff8e2';ctx.beginPath();ctx.arc(px,py,1.5,0,TAU);ctx.fill();
+      }else{
+        ctx.fillStyle='rgba(220,238,234,.20)';ctx.beginPath();
+        ctx.arc(px,py,1.6,0,TAU);ctx.fill();}}}
   if(!world){world=makeWorld(7,W,H);boat={x:W/2,y:H/2,vx:0,vy:0,ang:-Math.PI/2};
     /* menu staging only: keep rocks/isles clear of her attract
        loop so the demo never sails through stone (gameplay worlds
        are generated untouched in newGame) */
-    const mcx=W>760?W*.705:W*.5,mcy=W>760?H*.455:H*.228;
-    const brx=(W>760?Math.min(W*.132,172):W*.27)+58,bry=(W>760?H*.168:H*.045)+52;
+    const mcx=W>760?W*.705:W*.5,mcy=W>760?H*.455:H*.262;
+    const brx=(W>760?Math.min(W*.132,172):W*.27)+58,bry=(W>760?H*.168:H*.020)+52;
     for(const e of[...world.rocks,...world.isles]){
       const mrx=brx+e.r*.85,mry=bry+e.r*.55; /* clear by the sprite, not the centre */
       const dx=(e.x-mcx)/mrx,dy=(e.y-mcy)/mry,d2=dx*dx+dy*dy;
@@ -1888,6 +1935,34 @@ function draw(){
       ctx.moveTo(fx+1.5,fy);ctx.arc(fx,fy,1.5*(1-age*.6),0,TAU);}
     ctx.fill();
   }
+  /* v10 memory trail: a golden thread on the water joins the
+     places where memories were found, in the order she found
+     them, each leaving a small star afloat. The newest segment
+     draws itself in over ~0.9 s. Drawn under rocks/shells/boat
+     so it never hides gameplay; alpha stays low. */
+  if(memTrail.length){
+    const pts=memTrail.map((q,i)=>{
+      if(i===memTrail.length-1&&i>0){
+        const u=clamp((t-q.born)/.9,0,1),e=1-Math.pow(1-u,2),p=memTrail[i-1];
+        return{x:lerp(p.x,q.x,e),y:lerp(p.y,q.y,e)};}
+      return q;});
+    if(pts.length>1){ctx.lineCap='round';ctx.lineJoin='round';
+      for(const[wdt,col]of[[5,'rgba(255,205,125,.05)'],[1.4,'rgba(255,227,174,.22)']]){
+        ctx.strokeStyle=col;ctx.lineWidth=wdt;ctx.beginPath();
+        pts.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));
+        ctx.stroke();}}
+    for(const q of memTrail){
+      const age=clamp((t-q.born)/.9,0,1);
+      const chapter=q.idx===3||q.idx===7||q.idx===10||q.idx===11;
+      const r=(chapter?6.4:4.8)*age*(0.88+.12*Math.sin(t*2.2+q.idx*2.1));
+      ctx.globalAlpha=.34*age;
+      ctx.drawImage(glowWarm,q.x-19,q.y-19,38,38);ctx.globalAlpha=1;
+      ctx.strokeStyle='rgba(255,220,160,'+(.16*age).toFixed(3)+')';ctx.lineWidth=1.1;
+      ctx.beginPath();ctx.ellipse(q.x,q.y+3,10*age,3.6*age,0,0,TAU);ctx.stroke();
+      ctx.fillStyle='rgba(255,233,189,'+(.92*age).toFixed(3)+')';ctx.beginPath();
+      ctx.moveTo(q.x,q.y-r);ctx.quadraticCurveTo(q.x,q.y,q.x+r,q.y);
+      ctx.quadraticCurveTo(q.x,q.y,q.x,q.y+r);ctx.quadraticCurveTo(q.x,q.y,q.x-r,q.y);
+      ctx.quadraticCurveTo(q.x,q.y,q.x,q.y-r);ctx.fill();}}
   // rocks: foam collar first, then the faceted cluster sprite
   for(const r of world.rocks){
     const breathe=Math.sin(t*2+r.rot*3)*2.2;
@@ -2076,8 +2151,8 @@ function frame(ts){requestAnimationFrame(frame);
       /* attract demo: she sails a slow loop on a current the sea
          paints for her — the mechanic, shown not told */
       attractT+=dt;
-      const cx=W>760?W*.705:W*.5,cy=W>760?H*.455:H*.228;
-      const rx=W>760?Math.min(W*.132,172):W*.27,ry=W>760?H*.168:H*.045,a=attractT*.50;
+      const cx=W>760?W*.705:W*.5,cy=W>760?H*.455:H*.262;
+      const rx=W>760?Math.min(W*.132,172):W*.27,ry=W>760?H*.168:H*.020,a=attractT*.50;
       const nx=cx+Math.cos(a)*rx,ny=cy+Math.sin(a*1.0)*ry;
       const vx=-Math.sin(a)*rx*.50,vy=Math.cos(a)*ry*.50;
       boat.ang=Math.atan2(vy,vx);
@@ -2119,7 +2194,7 @@ requestAnimationFrame(frame);
 // exposed for headless verification
 window.__paperTide={makeWorld,flowAt,stepBoat,NOTES,MOTIF,COUNTER,ROOTS,CHORDS,PAINT,makeAudio,
   startAudio:()=>{audio();if(AC&&AC.state==='suspended')AC.resume();return{AC,AU};},
-  getState:()=>({state,got,hull,score,timeLeft,paused,muted,strokes:strokes.length,
+  getState:()=>({state,got,hull,score,timeLeft,paused,muted,strokes:strokes.length,mem:memTrail.length,
     shells:world?world.shells.map(s=>({x:s.x,y:s.y,taken:s.taken})):null,
     rocks:world?world.rocks.map(r=>({x:r.x,y:r.y,r:r.r})):null,
     isles:world?world.isles.map(r=>({x:r.x,y:r.y,r:r.r})):null,
