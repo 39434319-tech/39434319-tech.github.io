@@ -68,7 +68,7 @@ button{pointer-events:auto;font:inherit;cursor:pointer;transition:all .25s}
  #time{font-size:27px}
  .card{padding:30px 24px 26px;border-radius:24px}
  .card p{font-size:15px}.how{gap:7px}.how div{font-size:11px}
- #toast{top:14vh;font-size:16px}#hint{bottom:66px;font-size:10.5px;line-height:1.9}
+ #toast{top:14vh;font-size:15px;max-width:62vw;padding:6px 14px}#hint{bottom:66px;font-size:10.5px;line-height:1.9}
 }
 
 /* ---- v4 poster finish ---- */
@@ -872,8 +872,9 @@ setTimeout(()=>{if(state==='menu')$('demoCap').classList.add('show');},700);
    - the sea sits lower and breathes less deeply than before
      (base .075, LFO ±.02, was .11 ± .07) and DUCKS under every
      shell note, so the shell melody is never masked by a swell.
-   - shell plucks are the loudest element (.34); painting water
-     is quiet texture (.022); the thud sits between (.26).
+   - shell plucks are the loudest element (.34); the painting
+     brush is quiet texture under them (noise ≤.080, direction
+     overtone ≤.021); the thud sits between (.26).
    makeAudio(ctx) builds the whole graph on any BaseAudioContext,
    so tests render the exact shipped graph offline. */
 function makeAudio(ctx){
@@ -999,6 +1000,63 @@ function makeAudio(ctx){
       CHORDS[chord%4].forEach((fr,i)=>
         padOscs[i].frequency.setTargetAtTime(fr,when,1.4));
       dawnOsc.frequency.setTargetAtTime(CHORDS[chord%4][4]*2,when,1.4);}}
+  /* v11 audible brush: painting the current is itself heard.
+     One continuous layer replaces the old discrete whoosh puffs
+     while the hand moves — band-passed water noise whose level
+     and brightness follow hand speed, plus a very quiet sine
+     overtone whose pitch is the stroke direction mapped onto
+     the game's pentatonic notes (paint up = higher, down =
+     lower, right a shade brighter), panned to where the hand
+     is. Every setBrush also schedules its own decay starting
+     .22 s later, so a hand that stops (still down, or lifted)
+     lets the sound settle like water instead of cutting off;
+     brushEnd decays sooner for lift/pause/game-end. Levels are
+     capped well under the shell plucks (noise ≤.080, tone
+     ≤.021) so the melody keeps the foreground; measured
+     offline in tests/audio-v11.js. */
+  const brushSrc=ctx.createBufferSource();brushSrc.buffer=buf;
+  brushSrc.loop=true;brushSrc.playbackRate.value=1.35;
+  const brushF=ctx.createBiquadFilter();brushF.type='bandpass';
+  brushF.frequency.value=520;brushF.Q.value=.75;
+  const brushG=ctx.createGain();brushG.gain.value=0;
+  const brushPan=ctx.createStereoPanner?ctx.createStereoPanner():null;
+  brushSrc.connect(brushF);brushF.connect(brushG);
+  if(brushPan){brushG.connect(brushPan);brushPan.connect(master);send(brushPan,.10);}
+  else{brushG.connect(master);send(brushG,.10);}
+  brushSrc.start();
+  const toneOsc=ctx.createOscillator();toneOsc.type='sine';
+  toneOsc.frequency.value=392;
+  const tone2=ctx.createOscillator();tone2.type='triangle';
+  tone2.frequency.value=784;
+  const tone2G=ctx.createGain();tone2G.gain.value=.16;
+  const toneG=ctx.createGain();toneG.gain.value=0;
+  toneOsc.connect(toneG);tone2.connect(tone2G);tone2G.connect(toneG);
+  if(brushPan)toneG.connect(brushPan);else toneG.connect(master);
+  send(toneG,.30);
+  toneOsc.start();tone2.start();
+  const BRUSH_NOTES=[261.63,293.66,329.63,392.00,440.00,523.25,587.33,659.25];
+  function setBrush(speed01,angle,pan,when=ctx.currentTime){
+    const s=clamp(speed01,0,1);
+    const lift=clamp(-Math.sin(angle)*.75+Math.cos(angle)*.25,-1,1);
+    const idx=Math.round((lift+1)/2*(BRUSH_NOTES.length-1));
+    const freq=BRUSH_NOTES[idx];
+    for(const p of[brushG.gain,toneG.gain,brushF.frequency,
+        toneOsc.frequency,tone2.frequency])
+      p.cancelScheduledValues(when);
+    brushG.gain.setTargetAtTime(.018+s*.062,when,.045);
+    brushG.gain.setTargetAtTime(0,when+.22,.28);
+    brushF.frequency.setTargetAtTime(340+s*760+lift*90,when,.06);
+    toneOsc.frequency.setTargetAtTime(freq,when,.07);
+    tone2.frequency.setTargetAtTime(freq*2,when,.07);
+    toneG.gain.setTargetAtTime(.005+s*.016,when,.06);
+    toneG.gain.setTargetAtTime(0,when+.22,.35);
+    if(brushPan){brushPan.pan.cancelScheduledValues(when);
+      brushPan.pan.setTargetAtTime(clamp(pan,-.7,.7),when,.08);}}
+  function brushEnd(when=ctx.currentTime){
+    brushG.gain.cancelScheduledValues(when);
+    toneG.gain.cancelScheduledValues(when);
+    brushG.gain.setTargetAtTime(0,when,.16);
+    toneG.gain.setTargetAtTime(0,when,.22);}
   /* painting water: filtered-noise whoosh, pitch follows hand */
   function whoosh(vol=.04,when=ctx.currentTime,base=620){
     const s2=ctx.createBufferSource();s2.buffer=buf;
@@ -1083,7 +1141,8 @@ function makeAudio(ctx){
       pluck(NOTES[MOTIF[i]]*2,.026,2.4,when+(i-from)*.17,(i%2?-.3:.3));
     pluck(ROOTS[idx]/2,.030,3.0,when+.1,0);}
   return{master,comp,clip,sea,duck,pluck,thud,shell,whoosh,setPad,setSea,padGain,verbG,
-    setWind,setRumble,setTension,tenG,bird,victory,lose,foam,windG,rumG,bloom};
+    setWind,setRumble,setTension,tenG,bird,victory,lose,foam,windG,rumG,bloom,
+    setBrush,brushEnd,brushG,toneG,brushF};
 }
 let AC=null,AU=null;
 function audio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){AC=null;return;}
@@ -1113,7 +1172,7 @@ function newGame(){
   boat={x:W/2,y:H/2,vx:0,vy:0,ang:-Math.PI/2};
   strokes=[];parts=[];wake=[];rings=[];flyers=[];pathPts=[];pathT=0;ceremony=null;touchTaught=false;memTrail=[];
   pulse=0;fadeT=1;t=0;timeLeft=90;got=0;score=0;hull=3;invuln=0;paused=false;
-  if(AU){AU.setPad(0,AC?AC.currentTime:0,0);AU.setWind(0);AU.setRumble(0);AU.setTension(0);
+  if(AU){AU.setPad(0,AC?AC.currentTime:0,0);AU.setWind(0);AU.setRumble(0);AU.setTension(0);AU.brushEnd();
     if(AC&&!muted){const t0=AC.currentTime+.06; /* quiet opening: first breath of the motif */
       AU.pluck(NOTES[0],.085,2.6,t0,-.18);AU.pluck(NOTES[2],.065,2.4,t0+.30,0);
       AU.pluck(NOTES[4],.055,2.2,t0+.62,.18);AU.setPad(.14,t0,0);}}
@@ -1134,7 +1193,7 @@ function endGame(win){
   if(score>best){best=score;try{localStorage.setItem('paper-tide-best',best)}catch(e){}}
   $('best').textContent='Best '+best;
   ceremony={win,t0:performance.now(),shown:false};
-  if(AU&&!muted){AU.setWind(0);AU.setRumble(0);AU.setTension(0);
+  if(AU&&!muted){AU.setWind(0);AU.setRumble(0);AU.setTension(0);AU.brushEnd();
     if(win)AU.victory(AC.currentTime+.30);
     else AU.lose(AC.currentTime+.15);}
   clearTimeout(ceremonyTimer);
@@ -1235,7 +1294,7 @@ function updateHud(){
     $('time').className=tl<=10?'low':'';}}
 
 /* ---- input: painting + wind ---- */
-let painting=false,lastPt=null,lastPtT=0,paintId=null,lastSnd=0,paintGid=0;
+let painting=false,lastPt=null,lastPtT=0,paintId=null,paintGid=0;
 function pt(e){const r=cv.getBoundingClientRect();
   const s=e.touches?e.touches[0]:e;return{x:s.clientX-r.left,y:s.clientY-r.top};}
 function down(e){if(state!=='play'||paused||painting)return;
@@ -1256,16 +1315,19 @@ function move(e){if(!painting||state!=='play'||paused||e.pointerId!==paintId)ret
     for(let q=1;q<=steps;q++)
       strokes.push({x:lastPt.x+dx*q/steps,y:lastPt.y+dy*q/steps,
         vx:dx/d*mag,vy:dy/d*mag,r:PAINT.strokeRadius(W,H),life:1,gid:paintGid});
-    if(AC&&!muted&&performance.now()-lastSnd>150){lastSnd=performance.now();
-      AU.whoosh(.020+clamp(handSpeed/900,0,1)*.034,AC.currentTime,480+clamp(handSpeed,0,900)*.55);}
+    if(AC&&!muted)AU.setBrush(clamp(handSpeed/900,0,1),
+      Math.atan2(dy,dx),clamp(p.x/W*2-1,-1,1)*.65);
     if(strokes.length>220)strokes.splice(0,strokes.length-220);
     for(let i=0;i<2;i++)parts.push({x:p.x,y:p.y,vx:dx*2+(Math.random()-.5)*24,
       vy:dy*2+(Math.random()-.5)*24,life:1,r:1+Math.random()*2.4});
     lastPt=p;lastPtT=nowMs;}}
-function up(e){if(e&&e.pointerId!==paintId)return;painting=false;paintId=null;}
+function up(e){if(e&&e.pointerId!==paintId)return;
+  if(painting&&AC&&!muted)AU.brushEnd();
+  painting=false;paintId=null;}
 cv.addEventListener('pointerdown',down);addEventListener('pointermove',move);
 addEventListener('pointerup',up);addEventListener('pointercancel',up);
 function setPaused(v){if(state!=='play')return;paused=v;
+  if(paused&&AC&&!muted)AU.brushEnd();
   $('pauseBtn').textContent=paused?'Resume':'Pause';
   if(AC){if(paused)AC.suspend();else if(AC.state==='suspended')AC.resume();}
   toast(paused?'Paused — tap Resume or press P':'');}
