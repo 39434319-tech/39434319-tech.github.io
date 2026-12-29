@@ -124,6 +124,13 @@
   #gradeWrap{position:relative;display:inline-block}
   #gradeWrap::before{content:"";position:absolute;inset:-26px -54px;border-radius:50%;pointer-events:none;
     background:radial-gradient(closest-side,rgba(255,217,138,.30),rgba(255,179,200,.10) 58%,transparent 72%)}
+  #melodyStrip{margin:12px auto 0;width:min(430px,86vw)}
+  #melodyStrip .mLabel{font-size:9.5px;letter-spacing:.34em;text-indent:.34em;text-transform:uppercase;color:rgba(255,217,138,.82)}
+  #melodyStrip svg{display:block;width:100%;height:42px;margin-top:1px;overflow:visible}
+  #results.reveal #melodyStrip{animation:statIn .9s ease both;animation-delay:.2s}
+  #melodyStrip .mStar{transform-box:fill-box;transform-origin:center}
+  #results.reveal #melodyStrip .mStar.sing{animation:starSing 1.15s ease both}
+  @keyframes starSing{0%{transform:scale(1)}30%{transform:scale(2.5)}100%{transform:scale(1.25)}}
   .wreath{margin:2px auto 0;width:min(340px,72vw);height:1px;
     background:linear-gradient(90deg,transparent,rgba(255,217,138,.75),transparent)}
   .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 18px;margin-top:20px;
@@ -134,7 +141,7 @@
     font-size:15px;font-style:italic;letter-spacing:.05em;pointer-events:none;color:rgba(247,239,219,.95);
     padding:9px 20px;border-radius:999px;border:1px solid rgba(244,236,216,.18);
     background:rgba(12,12,38,.46);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .6s}
-  #judge{position:fixed;left:50%;top:47.5%;transform:translate(-50%,-50%);z-index:4;
+  #judge{position:fixed;left:50%;top:61%;transform:translate(-50%,-50%);z-index:4;
     font-size:clamp(15px,2.2vw,20px);letter-spacing:.20em;text-indent:.20em;text-transform:uppercase;
     pointer-events:none;opacity:0;white-space:nowrap;text-shadow:0 1px 8px rgba(0,0,0,.85);
     padding:6px 18px;border-radius:999px;border:1px solid rgba(244,236,216,.20);background:rgba(8,10,30,.48)}
@@ -197,6 +204,13 @@
     #hint{bottom:13%;font-size:13px;padding:8px 14px}
     .stats{gap:14px 22px}.stats b{font-size:24px}
     #judge{font-size:14px;letter-spacing:.16em;text-indent:.16em;padding:5px 14px}
+    #results .panel{padding:16px 20px 14px}
+    #grade{font-size:74px}
+    #results .stats{margin-top:12px;gap:10px}
+    #melodyStrip{margin-top:9px} #melodyStrip svg{height:36px}
+    #results .tag{margin-top:9px}
+    .resultBtns{margin-top:14px}
+    #results .small{margin-top:10px}
     #touchBtns{bottom:12px;right:12px}
     #chapter{font-size:11px;letter-spacing:.24em;text-indent:.24em}
     #touchBtns button{padding:8px 14px;font-size:10.5px}
@@ -218,7 +232,7 @@
     #title .cta{margin-top:14px;padding:13px 26px}
   }
   @media (prefers-reduced-motion: reduce){
-    .panel,#results .panel,#results.reveal #grade,#results.reveal .stats>div,
+    .panel,#results .panel,#results.reveal #grade,#results.reveal .stats>div,#results.reveal #melodyStrip,#results.reveal #melodyStrip .mStar.sing,
     #results.reveal #rLine,#results.reveal .resultBtns{animation:none!important}
     button,#arrange,#chapter,#hint{transition:none!important}
     .cta:hover,.diffs button:hover,.ghostBtn:hover{transform:none}
@@ -257,7 +271,7 @@
     <div class="key"><span>J<small>lane 3</small></span></div>
     <div class="key"><span>K<small>lane 4</small></span></div>
   </div>
-  <p class="small">strings, arpeggios &amp; <b style="color:#ffd98a;font-weight:400">your own melody returning</b> join as you play<br>
+  <p class="small">your <b style="color:#ffd98a;font-weight:400">perfect notes become stars</b> in the moon gate, sung back to you<br>
   <span style="opacity:.75">two movements, ~95s · headphones recommended · built with AI (Muse)</span></p>
   <div class="diffs">
     <button data-diff="0">Dawn · <span class="diffWord">gentle · </span>92<span class="seedWord"> seeds</span></button>
@@ -285,6 +299,7 @@
     <div>Held blooms<b id="rHold">0</b></div>
     <div>Arrangement peak<b id="rArrange" style="font-size:17px;line-height:1.35">Lv0</b></div>
   </div>
+  <div id="melodyStrip" aria-hidden="true"><div class="mLabel">your melody, remembered</div><svg id="melodySvg" viewBox="0 0 430 42" preserveAspectRatio="none"></svg></div>
   <p class="tag" id="rLine"></p>
   <div class="resultBtns">
     <button id="againBtn" class="cta">Play again</button>
@@ -679,6 +694,30 @@ let holdsDone = 0, holdsBroken = 0, holdHintShown = false;
 /* adaptive arrangement: recent accuracy + combo drive orchestration level */
 let recent = [], arrLevel = 0, arrPeak = 0, arrangeTimer = 0;
 let playerMotif = [], motifAnnounced = false;   // your perfect notes, remembered
+/* the melody constellation: every Perfect note rises into the moon gate
+   and stays there as a star — pitch sets its height, order sets its place,
+   lane sets its colour. When the garden sings your line back, those exact
+   stars light up. The last twelve are kept, matching playerMotif. */
+let motifTrail = [], motifSingAt = [], rememberSparks = [];
+function pitchNorm(tone){ return Math.max(0, Math.min(1,
+  Math.log2(tone / 174.61) / Math.log2(587.33 / 174.61))); }  // dawn-lift tones clamp to the top star
+function rememberPerfect(tone, lane){
+  playerMotif.push(tone); if(playerMotif.length > 12) playerMotif.shift();
+  motifTrail.push({tone, lane, born:performance.now()});
+  if(motifTrail.length > 12) motifTrail.shift();
+  motifSingAt = motifSingAt.slice(-12);
+  const n = motifTrail.length;
+  rememberSparks.push({born:performance.now(), lane, tone,
+    fx:(n === 1 ? 0 : (n - 1) / Math.max(1, n - 1) - 0.5) * 1.34,
+    fy:0.44 - pitchNorm(tone) * 0.88});   // target star, in gate radii
+  if(rememberSparks.length > 10) rememberSparks.shift();
+}
+function constellationPts(){
+  const {gx, gy, gr} = gateGeom(), n = motifTrail.length;
+  return motifTrail.map((m, i) => [
+    gx + (n === 1 ? 0 : (i / (n - 1) - 0.5) * gr * 1.34),
+    gy + gr * 0.44 - pitchNorm(m.tone) * gr * 0.88, m]);
+}
 let lightNotes = [], arrFlashAt = 0, gatePulseAt = 0;  // arrangement made visible
 function spawnLightNote(lane, color, kind){
   lightNotes.push({born:performance.now(), lane, color, kind});
@@ -764,7 +803,7 @@ function startGame(){
   heldLanes.clear(); pointerLanes.clear();
   holdsDone = holdsBroken = 0; holdHintShown = false;
   recent = []; arrLevel = 0; arrPeak = 0; $('arrange').style.opacity = 0;
-  playerMotif = []; motifAnnounced = false; lightNotes = []; arrFlashAt = 0; gatePulseAt = 0;
+  playerMotif = []; motifAnnounced = false; motifTrail = []; motifSingAt = []; rememberSparks = []; lightNotes = []; arrFlashAt = 0; gatePulseAt = 0;
   for(const v of [...activeVoices]) v.stop(0.05);
   $('results').classList.remove('reveal'); $('chapter').style.opacity = 0; $('judge').style.opacity = 0;
   startAt = performance.now() / 1000 + DIFFS[diff].fall + 0.8;  // seeds enter from the top
@@ -833,7 +872,7 @@ function completeHold(n){
   score += (n.holdPerfect ? 220 : 140) + combo * 2;
   recordJudge(n.holdPerfect ? 1 : 0.6);
   if(n.voice) n.voice.stop(0.35);
-  if(n.holdPerfect){ playerMotif.push(n.tone); if(playerMotif.length > 12) playerMotif.shift(); }
+  if(n.holdPerfect) rememberPerfect(n.tone, n.lane);
   bell(n.tone * 1.5, 0.075, 2.2, null, (n.lane - 1.5) * 0.42);   // bloom chime, a fifth above
   bell(n.tone * 2, 0.04, 1.8, null, (n.lane - 1.5) * 0.42);
   showJudge('Held bloom!', '#ffb3c8');
@@ -899,7 +938,7 @@ function pressLane(lane){
     recordJudge(perfect ? 1 : 0.6);
     if(perfect){ perfects++; score += 300 + combo * 2; showJudge('Perfect', '#ffd98a'); }
     else { goods++; score += 150 + combo; showJudge('Good', '#9fe8c0'); }
-    if(perfect){ playerMotif.push(best.tone); if(playerMotif.length > 12) playerMotif.shift(); }
+    if(perfect) rememberPerfect(best.tone, lane);
     pluck(best.tone, perfect ? 0.42 : 0.30, 1.4, null, perfect ? 1 : 0.32, (lane - 1.5) * 0.42);
     if(perfect) bell(best.tone * 2, 0.045, 1.7, null, (lane - 1.5) * 0.42);
     if(combo % 8 === 0) pluck(best.tone * 2, 0.16, 1.8);
@@ -927,6 +966,24 @@ function pressLane(lane){
   }
   updateHud();
 }
+function buildMelodyStrip(){
+  const svg = $('melodySvg'); if(!svg) return;
+  const trail = motifTrail.length ? motifTrail
+    : playerMotif.map((tone, i) => ({tone, lane:i % 4}));
+  const n = trail.length, W2 = 430, H2 = 42;
+  if(!n){ svg.innerHTML = '<text x="215" y="26" text-anchor="middle" fill="rgba(244,236,216,.55)" font-size="12" font-style="italic" font-family="Georgia">no perfect notes yet — the gate is waiting</text>'; return; }
+  const pts = trail.map((m, i) => [26 + (n === 1 ? (W2 - 52) / 2 : i / (n - 1) * (W2 - 52)),
+                                   H2 - 7 - pitchNorm(m.tone) * (H2 - 15), m]);
+  let html = '<polyline fill="none" stroke="rgba(255,217,138,.75)" stroke-width="1.6" stroke-linejoin="round" points="'
+    + pts.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ') + '"/>';
+  pts.forEach((q, i) => {
+    const last4 = i >= n - 4, delay = last4 ? 240 + (i - (n - 4)) * 270 : 0;
+    html += '<circle class="mStar' + (last4 ? ' sing' : '') + '" cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1)
+      + '" r="' + (last4 ? 4.2 : 3.2) + '" fill="' + LANE_COLORS[q[2].lane] + '" stroke="#fff6d8" stroke-width="1"'
+      + (last4 ? ' style="animation-delay:' + delay + 'ms"' : '') + '/>';
+  });
+  svg.innerHTML = html;
+}
 function endGame(){
   state = 'results';
   const total = chart.notes.length;
@@ -951,6 +1008,7 @@ function endGame(){
     grade === 'C' ? 'A few brave blooms. The garden believes in you.' :
                     'Even one flower is a beginning. Conduct again.')
     + ' The garden arranged itself up to ' + ARR_NAMES[arrPeak] + ' around your playing.';
+  buildMelodyStrip();
   $('hud').classList.add('hidden'); $('touchBtns').classList.add('hidden');
   $('chapter').style.opacity = 0; hideHint(); $('arrange').style.opacity = 0; clearTimeout(arrangeTimer); clearTimeout(chapterTimer);
   const res = $('results'); res.classList.remove('hidden');
@@ -1086,7 +1144,9 @@ function accompaniment(t){
         duckAccomp(0.40, 0.45, at);
         bell(f * 2, 0.048, 1.9, null, i ? 0.55 : -0.55, at);
         bell(f * 3, 0.016, 1.6, null, i ? 0.55 : -0.55, at);   // fifth halo: unmistakably *your* line returning
-        setTimeout(() => { if(state === 'playing') spawnLightNote(i ? 2 : 1, GOLD, 'mine'); }, at * 1000); });
+        const singIdx = motifTrail.length - 4 + (i ? (bar + 2) % 4 : bar % 4);
+        setTimeout(() => { if(state === 'playing'){ spawnLightNote(i ? 2 : 1, GOLD, 'mine');
+          if(singIdx >= 0) motifSingAt[singIdx] = performance.now(); } }, at * 1000); });
     } else {
       const answers = [[3,2],[2,3],[3,1],[2,1],[1,3]];
       answers[bar % 5].forEach((d,i) =>
@@ -2208,6 +2268,73 @@ function draw(now){
       ctx.beginPath(); ctx.arc(gx, gy, gr * (0.92 + age * 0.38), 0, 6.29); ctx.stroke();
     }
   }
+  /* the melody constellation inside the moon gate: your Perfect notes,
+     kept as stars on a gold thread. A new star flares as it lands; when
+     the counter-line sings your melody back, those stars pulse in turn.
+     On the title screen a faint demo phrase shows the idea before play. */
+  {
+    const demo = state === 'title';
+    const trail = demo ? [220,261.63,329.63,392,329.63,440].map((tone,i)=>({tone,lane:i%4,born:0}))
+                       : motifTrail;
+    if(trail.length && state !== 'results'){
+      const {gx, gy, gr} = gateGeom(), n = trail.length;
+      const pts = trail.map((m, i) => [
+        gx + (n === 1 ? 0 : (i / (n - 1) - 0.5) * gr * 1.34),
+        gy + gr * 0.44 - pitchNorm(m.tone) * gr * 0.88, m, i]);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      if(n > 1){
+        ctx.strokeStyle = `rgba(255,217,138,${demo ? 0.34 : 0.62})`;
+        ctx.lineWidth = demo ? 1.2 : 1.7; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        pts.forEach((q, i) => i === 0 ? ctx.moveTo(q[0], q[1]) : ctx.lineTo(q[0], q[1]));
+        ctx.stroke();
+      }
+      for(const [x, y, m, i] of pts){
+        const landAge = demo ? 9 : (now - m.born) / 900;
+        const singAge = (!demo && motifSingAt[i]) ? (now - motifSingAt[i]) / 1100 : 9;
+        const flare = Math.max(landAge < 1 ? 1 - landAge : 0, singAge < 1 ? 1 - singAge : 0);
+        const tw = 0.72 + 0.28 * Math.sin(now * 0.003 + i * 1.9);
+        const r = (demo ? 2.4 : 3.1) * tw + flare * 3.4;
+        const gs = 30 + flare * 64;
+        ctx.globalAlpha = (demo ? 0.30 : 0.42) + flare * 0.5;
+        ctx.drawImage(glowSprite(flare > 0.05 ? GOLD : LANE_COLORS[m.lane]), x - gs/2, y - gs/2, gs, gs);
+        ctx.globalAlpha = demo ? 0.75 : 1;
+        ctx.fillStyle = LANE_COLORS[m.lane];
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 6.29); ctx.fill();
+        ctx.fillStyle = '#fff8e6';
+        ctx.beginPath(); ctx.arc(x, y, r * 0.45, 0, 6.29); ctx.fill();
+        if(flare > 0.02){                       // landing / sing-back ring
+          ctx.strokeStyle = `rgba(255,226,150,${0.75 * flare})`; ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.arc(x, y, r + (1 - flare) * 17 + 3, 0, 6.29); ctx.stroke();
+        }
+      }
+      ctx.restore(); ctx.globalAlpha = 1;
+    }
+    /* a Perfect note rises from its pool to its star in the gate */
+    if(rememberSparks.length && state !== 'results'){
+      const {gx:sgx, gy:sgy, gr:sgr} = gateGeom(), hyS = hitY();
+      rememberSparks = rememberSparks.filter(sp => now - sp.born < 950);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      for(const sp of rememberSparks){
+        const p = Math.min(1, (now - sp.born) / 820), e = 1 - Math.pow(1 - p, 2.2);
+        const target = [sgx + sp.fx * sgr, sgy + sp.fy * sgr];
+        const sx = laneX(sp.lane), sy = hyS - 26;
+        const cxp = (sx + target[0]) / 2 + (sp.lane - 1.5) * 26, cyp = (sy + target[1]) / 2 - H * 0.06;
+        const pos = q => [(1-q)*(1-q)*sx + 2*(1-q)*q*cxp + q*q*target[0],
+                          (1-q)*(1-q)*sy + 2*(1-q)*q*cyp + q*q*target[1]];
+        const [x, y] = pos(e), [px2, py2] = pos(Math.max(0, e - 0.20));
+        const fade = Math.sin(Math.min(1, p) * Math.PI);
+        ctx.strokeStyle = `rgba(255,226,150,${0.8 * fade})`; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(px2, py2); ctx.lineTo(x, y); ctx.stroke();
+        const gs = 44 * (0.5 + fade * 0.7);
+        ctx.globalAlpha = 0.8 * fade;
+        ctx.drawImage(glowSprite(GOLD), x - gs/2, y - gs/2, gs, gs);
+        ctx.globalAlpha = 1; ctx.fillStyle = '#fff8e6';
+        ctx.beginPath(); ctx.arc(x, y, 3.4, 0, 6.29); ctx.fill();
+      }
+      ctx.restore(); ctx.globalAlpha = 1;
+    }
+  }
   /* title attract demo: seeds fall, land in their rings, bloom — the whole
      mechanic in one loop, before the judge presses anything */
   if(state === 'title'){
@@ -2925,6 +3052,23 @@ function makePostcard(){
     b.fillStyle = 'rgba(244,236,216,.72)'; b.font = '600 15px Georgia';
     b.fillText(label, x + 2, PH - 64);
   });
+  { /* your melody, remembered: the constellation across the keepsake */
+    const trail = motifTrail.length ? motifTrail : playerMotif.map((tone, i) => ({tone, lane:i % 4}));
+    if(trail.length){
+      const n = trail.length, x0 = 64, x1 = PW - 64, baseY = PH - 196;
+      const pts = trail.map((m, i) => [x0 + (n === 1 ? (x1 - x0) / 2 : i / (n - 1) * (x1 - x0)),
+                                       baseY - pitchNorm(m.tone) * 52, m]);
+      b.strokeStyle = 'rgba(255,217,138,.8)'; b.lineWidth = 2; b.lineJoin = 'round';
+      b.beginPath(); pts.forEach((q, i) => i === 0 ? b.moveTo(q[0], q[1]) : b.lineTo(q[0], q[1])); b.stroke();
+      for(const [x, y, m] of pts){
+        b.fillStyle = LANE_COLORS[m.lane];
+        b.beginPath(); b.arc(x, y, 5.5, 0, 6.29); b.fill();
+        b.fillStyle = '#fff8e6'; b.beginPath(); b.arc(x, y, 2.4, 0, 6.29); b.fill();
+      }
+      b.fillStyle = 'rgba(255,217,138,.88)'; b.font = '600 15px Georgia'; b.textAlign = 'left';
+      b.fillText('Y O U R   M E L O D Y ,   R E M E M B E R E D', 64, baseY - 68);
+    }
+  }
   b.fillStyle = 'rgba(244,236,216,.78)'; b.font = 'italic 23px Georgia';
   b.fillText('Every hit played a note and bloomed a flower — the garden sang itself back to dawn.', 64, PH - 150);
   return c;
