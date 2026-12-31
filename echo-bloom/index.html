@@ -461,8 +461,9 @@ function buildChart(d){
 
 /* ---------- audio ---------- */
 let AC = null, master = null, leadBus = null, accompBus = null, muted = false;
-let reverbSend = null;
-const MASTER_GAIN = 0.60;   // headroom for reverb + layered partials, verified offline
+let reverbSend = null, revReturn = null;
+const MASTER_GAIN = 0.58;   // trimmed 0.60->0.58 in v13: funds the dawn chorus,
+                            // buys back peak headroom, verified offline
 function initAudio(){
   if(AC) { if(AC.state === 'suspended') AC.resume(); return; }
   try{ AC = new (window.AudioContext || window.webkitAudioContext)(); }
@@ -497,7 +498,8 @@ function initAudio(){
   }
   conv.buffer = ir;
   const revTone = AC.createBiquadFilter(); revTone.type = 'lowpass'; revTone.frequency.value = 3400;
-  const revReturn = AC.createGain(); revReturn.gain.value = 0.85;
+  revReturn = AC.createGain(); revReturn.gain.value = 0.60;   // hall starts intimate;
+  // accompaniment() opens it bar by bar to 0.85 as dawn approaches (v13)
   reverbSend = AC.createGain(); reverbSend.gain.value = 1;
   reverbSend.connect(conv); conv.connect(revTone); revTone.connect(revReturn); revReturn.connect(master);
   const leadSend = AC.createGain(); leadSend.gain.value = 0.20; leadBus.connect(leadSend); leadSend.connect(reverbSend);
@@ -670,6 +672,47 @@ function thud(vol){
   o.connect(g); g.connect(accompBus); o.start(t); o.stop(t + 0.25);
 }
 
+/* dawn chorus: a distant bird, synthesised as two to four short sine
+   syllables that glide up and settle, with a quiet octave sheen. It sits
+   on the accompaniment bus with its own hall send, so it reads as outside
+   the garden wall, never competing with the player's line. Birds only
+   enter after the modulation — the second movement is dawn, and the
+   final chapter is literally called Dawn chorus; until v13 it had no
+   birds in it. */
+let dawnChirps = 0;
+function birdChirp(freq, vol, pan, delay){
+  if(!AC || muted) return;
+  dawnChirps++;
+  const t0 = AC.currentTime + (delay || 0);
+  const syll = 2 + (Math.round(freq) % 3);          // 2-4 syllables, stable per bird
+  for(let i = 0; i < syll; i++){
+    const t = t0 + i * (0.16 + (i % 2) * 0.05), dur = 0.10 + (i % 2) * 0.03;
+    const f = freq * (1 + i * 0.045);
+    const o = AC.createOscillator(), o2 = AC.createOscillator();
+    const g = AC.createGain(), g2 = AC.createGain();
+    o.type = 'sine'; o2.type = 'sine';
+    o.frequency.setValueAtTime(f * 0.84, t);
+    o.frequency.exponentialRampToValueAtTime(f * 1.16, t + dur * 0.45);
+    o.frequency.exponentialRampToValueAtTime(f * 0.96, t + dur);
+    o2.frequency.setValueAtTime(f * 1.68, t);
+    o2.frequency.exponentialRampToValueAtTime(f * 2.32, t + dur * 0.45);
+    o2.frequency.exponentialRampToValueAtTime(f * 1.92, t + dur);
+    g2.gain.value = 0.16;
+    const v = vol * (i === syll - 1 ? 0.72 : 1);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(v, t + 0.014);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); o2.connect(g2); g2.connect(g);
+    if(AC.createStereoPanner){
+      const pn = AC.createStereoPanner(); pn.pan.value = Math.max(-0.7, Math.min(0.7, pan || 0));
+      g.connect(pn); pn.connect(accompBus);
+      const send = AC.createGain(); send.gain.value = 0.55;
+      pn.connect(send); send.connect(reverbSend);
+    } else { g.connect(accompBus); }
+    o.start(t); o2.start(t); o.stop(t + dur + 0.03); o2.stop(t + dur + 0.03);
+  }
+}
+
 /* sidechain-style duck: the accompaniment bed dips for a beat so a
    foreground event (your returning melody, a new layer entering) is
    heard against cleared space — contrast, not raw volume, and the
@@ -803,6 +846,8 @@ function startGame(){
   heldLanes.clear(); pointerLanes.clear();
   holdsDone = holdsBroken = 0; holdHintShown = false;
   recent = []; arrLevel = 0; arrPeak = 0; $('arrange').style.opacity = 0;
+  dawnChirps = 0;
+  if(revReturn && AC) revReturn.gain.setTargetAtTime(0.60, AC.currentTime, 0.4);
   playerMotif = []; motifAnnounced = false; motifTrail = []; motifSingAt = []; rememberSparks = []; lightNotes = []; arrFlashAt = 0; gatePulseAt = 0;
   for(const v of [...activeVoices]) v.stop(0.05);
   $('results').classList.remove('reveal'); $('chapter').style.opacity = 0; $('judge').style.opacity = 0;
@@ -1048,6 +1093,7 @@ function endGame(){
     setTimeout(() => { if(state === 'results'){ bell(f * 2, 0.036, 2.2, null, (i - 1.5) * 0.3);
       spawnLightNote(i, GOLD, 'mine'); } }, 240 + i * 270));
   setTimeout(() => { if(state === 'results') playMotif(0, 0.13, 340, null, 1, CHORDS2); }, motifDelay);
+  birdChirp(3150, 0.020, -0.5, 0.9); birdChirp(2650, 0.017, 0.5, 2.3);
   setTimeout(() => bell(880, 0.10, 3.0), motifDelay + 4 * 340);
   if(grade === 'S' || grade === 'A') setTimeout(() => bell(1320, 0.035, 3.0), motifDelay + 4 * 340 + 180);
 }
@@ -1111,6 +1157,24 @@ function accompaniment(t){
   }
   if(breath && !levelChanged) showArrange('· breathing space ·');
   pad(chord.root, chart.beat * 4.2, breath ? 0.05 : climax ? 0.088 : 0.07);
+  /* the hall opens with the dawn: reverb return eases 0.60 -> 0.85 across
+     the song (never above the v12 fixed level), so early bars feel close
+     and dark and the last movement blooms into open air */
+  if(revReturn && AC) revReturn.gain.setTargetAtTime(
+    0.60 + 0.25 * (bar / Math.max(1, DIFFS[diff].bars - 1)), AC.currentTime, 1.6);
+  /* dawn chorus: after the modulation, birds answer from outside the
+     wall — one every other bar at first light, two to three a bar in the
+     climax, alternating sides. Deterministic pattern, quiet by design. */
+  const halfBar = DIFFS[diff].bars / 2;
+  if(bar >= halfBar){
+    const q = (bar - halfBar) / Math.max(1, DIFFS[diff].bars - halfBar);
+    const nBirds = q < 0.35 ? (bar % 2 ? 1 : 0) : q < 0.75 ? 1 + (bar % 2) : 2 + (bar % 2);
+    const BIRD_F = [2950, 3400, 2650, 3750, 3150];
+    for(let i = 0; i < nBirds; i++)
+      birdChirp(BIRD_F[(bar * 2 + i * 3) % 5], 0.030 + q * 0.008,
+                ((bar + i * 2) % 3 - 1) * 0.52,
+                (0.7 + i * 1.35 + (bar % 3) * 0.22) * chart.beat);
+  }
   if(bar === DIFFS[diff].bars / 2){                               // the modulation, announced by the motif
     playMotif(0, 0.09, chart.beat * 500, 'accomp', 1, CHORDS2);
     swell(0, 0.055, CHORDS2);
