@@ -855,6 +855,7 @@ let t=0,timeLeft=90,got=0,score=0,hull=3,invuln=0,muted=false,paused=false,last=
 let rings=[],pulse=0,pulseX=0,pulseY=0,fadeT=0;
 let flyers=[],pathPts=[],pathT=0,ceremony=null,ceremonyTimer=0,touchTaught=false,attractT=0;
 let memTrail=[]; /* v10: where each memory was found, in order */
+let flowDrawn=0; /* v12: flow filaments drawn last frame (test hook) */
 let best=0;try{best=+(localStorage.getItem('paper-tide-best')||0)}catch(e){}
 const VOYAGES=[20261221,7,12345,987654];let voyage=0;
 $('best').textContent=best?('Best '+best):'';
@@ -1932,6 +1933,7 @@ function draw(){
      ink bloom, golden body, pale core; no arrowheads, the
      motion itself shows the way. Width follows stroke speed,
      everything dissolves as the stroke decays. */
+  if(!strokes.length)flowDrawn=0;
   if(strokes.length){
     ctx.lineCap='round';ctx.lineJoin='round';
     const passes=[[37,'rgba(18,82,92,',.15],[20,'rgba(222,158,78,',.165],[9,'rgba(255,205,125,',.27],[2.0,'rgba(255,246,222,',.29]];
@@ -1972,6 +1974,42 @@ function draw(){
       const ox=(hash(i*17)-.5)*16,oy=(hash(i*19)-.5)*16;
       ctx.moveTo(s.x+ox+r,s.y+oy);ctx.arc(s.x+ox,s.y+oy,r,0,TAU);}
     ctx.fill();}
+    /* v12 flow filaments: the ribbon itself now visibly flows.
+       Short silk dashes stream along each stroke in its own
+       direction — travel speed and dash length follow how
+       firmly the hand painted, alpha follows stroke life, so
+       direction and strength read at a glance (menu demo
+       included) instead of being guessed from a static band.
+       Lane/phase anchor to each point's fixed position, not
+       its array index, so expiring strokes never make the
+       stream jump. Reduced motion: dashes hold still, still
+       pointing the way. Lite quality keeps a sparser stream —
+       core-verb readability is the last thing to degrade. */
+    flowDrawn=0;
+    {ctx.lineCap='round';
+     const subs=lite?[0,2]:[0,1,2];
+     for(const[width,col,base]of[[3.4,'rgba(255,214,150,',.50],[1.8,'rgba(255,248,228,',.85]]){
+       const buckets=new Map();
+       for(let i=0;i<strokes.length;i++){const s=strokes[i],n=strokes[i+1];
+         const mag=Math.hypot(s.vx,s.vy);if(mag<28)continue;
+         const ux=s.vx/mag,uy=s.vy/mag,px=-uy,py=ux;
+         for(const k of subs){
+           const bx=n&&n.gid===s.gid?lerp(s.x,n.x,k/3):s.x;
+           const by=n&&n.gid===s.gid?lerp(s.y,n.y,k/3):s.y;
+           const lane=(hash(bx*.53-by*.29+width)-.5)*15*clamp(mag/190,.55,1.3);
+           const travel=30+mag*.10;
+           const ph=RM?.5:(t*(.45+mag/300)+hash(bx*.37+by*.91))%1;
+           const fade=Math.sin(Math.PI*ph);
+           const a=Math.round(base*s.life*fade*clamp(mag/170,.35,1)*24)/24;
+           if(a<=0)continue;
+           const hx=bx+px*lane+ux*(ph-.5)*travel,hy=by+py*lane+uy*(ph-.5)*travel;
+           const len=(14+mag*.07)*(.35+.65*fade);
+           if(!buckets.has(a))buckets.set(a,[]);
+           buckets.get(a).push([hx-ux*len,hy-uy*len,hx,hy]);
+           if(width<2)flowDrawn++;}}
+       for(const[a,pts]of buckets){ctx.strokeStyle=col+a+')';ctx.lineWidth=width;
+         ctx.beginPath();for(const p of pts){ctx.moveTo(p[0],p[1]);ctx.lineTo(p[2],p[3]);}
+         ctx.stroke();}}}
     for(let i=0;i<strokes.length;i+=12){const s=strokes[i];
       ctx.globalAlpha=.11*s.life;
       ctx.drawImage(glowWarm,s.x-27,s.y-27,54,54);}
@@ -2256,7 +2294,7 @@ requestAnimationFrame(frame);
 // exposed for headless verification
 window.__paperTide={makeWorld,flowAt,stepBoat,NOTES,MOTIF,COUNTER,ROOTS,CHORDS,PAINT,makeAudio,
   startAudio:()=>{audio();if(AC&&AC.state==='suspended')AC.resume();return{AC,AU};},
-  getState:()=>({state,got,hull,score,timeLeft,paused,muted,strokes:strokes.length,mem:memTrail.length,
+  getState:()=>({state,got,hull,score,timeLeft,paused,muted,strokes:strokes.length,mem:memTrail.length,flow:flowDrawn,
     shells:world?world.shells.map(s=>({x:s.x,y:s.y,taken:s.taken})):null,
     rocks:world?world.rocks.map(r=>({x:r.x,y:r.y,r:r.r})):null,
     isles:world?world.isles.map(r=>({x:r.x,y:r.y,r:r.r})):null,
