@@ -731,6 +731,7 @@ let state = 'title';            // title | playing | paused | results
 let chart = null, startAt = 0, pauseAt = 0, lastBar = -1, lastBeat = -1;
 let score = 0, combo = 0, maxCombo = 0, perfects = 0, goods = 0, misses = 0, bloomed = 0, emptyPresses = 0;
 let flowers = [], particles = [], fireflies = [], laneFlash = [0,0,0,0], judgeT = 0;
+let judgeFloaters = [];   // per-lane judgement words rising from their ring
 let echoChain = 0, echoWaves = 0, waveLevel = 0, wavePulseAt = 0, echoHintShown = false;
 let heldLanes = new Set(), pointerLanes = new Map();
 let holdsDone = 0, holdsBroken = 0, holdHintShown = false;
@@ -742,8 +743,13 @@ let playerMotif = [], motifAnnounced = false;   // your perfect notes, remembere
    lane sets its colour. When the garden sings your line back, those exact
    stars light up. The last twelve are kept, matching playerMotif. */
 let motifTrail = [], motifSingAt = [], rememberSparks = [];
-function pitchNorm(tone){ return Math.max(0, Math.min(1,
-  Math.log2(tone / 174.61) / Math.log2(587.33 / 174.61))); }  // dawn-lift tones clamp to the top star
+function pitchNorm(tone){ // soft knee: the ordinary range keeps most of
+  // the gate (0..0.82); dawn-lift octave tones (up to 1174.66) rise into
+  // the reserved top band instead of clamping onto the 587.33 star
+  const x = Math.log2(Math.max(174.61, tone) / 174.61);
+  const knee = Math.log2(587.33 / 174.61);
+  return Math.max(0, Math.min(1, x <= knee ? x / knee * 0.82
+    : 0.82 + (x - knee) / Math.log2(1174.66 / 587.33) * 0.18)); }
 function rememberPerfect(tone, lane){
   playerMotif.push(tone); if(playerMotif.length > 12) playerMotif.shift();
   motifTrail.push({tone, lane, born:performance.now()});
@@ -752,14 +758,14 @@ function rememberPerfect(tone, lane){
   const n = motifTrail.length;
   rememberSparks.push({born:performance.now(), lane, tone,
     fx:(n === 1 ? 0 : (n - 1) / Math.max(1, n - 1) - 0.5) * 1.34,
-    fy:0.44 - pitchNorm(tone) * 0.88});   // target star, in gate radii
+    fy:0.50 - pitchNorm(tone)});   // target star, in gate radii
   if(rememberSparks.length > 10) rememberSparks.shift();
 }
 function constellationPts(){
   const {gx, gy, gr} = gateGeom(), n = motifTrail.length;
   return motifTrail.map((m, i) => [
     gx + (n === 1 ? 0 : (i / (n - 1) - 0.5) * gr * 1.34),
-    gy + gr * 0.44 - pitchNorm(m.tone) * gr * 0.88, m]);
+    gy + gr * (0.50 - pitchNorm(m.tone)), m]);
 }
 let lightNotes = [], arrFlashAt = 0, gatePulseAt = 0;  // arrangement made visible
 function spawnLightNote(lane, color, kind){
@@ -841,7 +847,7 @@ function startGame(){
   initAudio();
   chart = buildChart(diff);
   score = combo = maxCombo = perfects = goods = misses = bloomed = emptyPresses = 0;
-  flowers = []; particles = []; beatRings = []; ambientPetals = []; lastBar = -1; lastBeat = -1; lastBeatDrawn = -1;
+  flowers = []; particles = []; judgeFloaters = []; beatRings = []; ambientPetals = []; lastBar = -1; lastBeat = -1; lastBeatDrawn = -1;
   echoChain = echoWaves = waveLevel = 0; echoHintShown = false; lastChapter = -1;
   heldLanes.clear(); pointerLanes.clear();
   holdsDone = holdsBroken = 0; holdHintShown = false;
@@ -873,8 +879,18 @@ function updateHud(){
     + '○'.repeat(4 - arrLevel) + '</span> Lv' + arrLevel + ' ' + ARR_SHORT[arrLevel]
     + '<br><span class="next">' + nextHint + '</span>';
 }
-function showJudge(text, color){
+function showJudge(text, color, lane){
   const j = $('judge'); j.textContent = text; j.style.color = color;
+  if(lane != null && state === 'playing'){
+    // lane judgements float up from the ring they happened on — no opaque
+    // central pill over the falling seeds or the conductor. The DOM pill
+    // stays for global words only (Bloom Wave, mute, postcard).
+    j.style.opacity = 0;
+    judgeFloaters = judgeFloaters.filter(f => f.lane !== lane);
+    judgeFloaters.push({text, color, lane, born: performance.now()});
+    if(judgeFloaters.length > 4) judgeFloaters.shift();
+    return;
+  }
   j.style.opacity = 1; judgeT = performance.now();
 }
 function burst(x, y, color, n){
@@ -920,7 +936,7 @@ function completeHold(n){
   if(n.holdPerfect) rememberPerfect(n.tone, n.lane);
   bell(n.tone * 1.5, 0.075, 2.2, null, (n.lane - 1.5) * 0.42);   // bloom chime, a fifth above
   bell(n.tone * 2, 0.04, 1.8, null, (n.lane - 1.5) * 0.42);
-  showJudge('Held bloom!', '#ffb3c8');
+  showJudge('Held bloom!', '#ffb3c8', n.lane);
   spawnFlower(n.lane, false, 1.55);                               // held = the biggest flowers
   burst(laneX(n.lane), hitY(), LANE_COLORS[n.lane], 26);
   burst(laneX(n.lane), hitY() - 30, '#ffd98a', 10);
@@ -932,7 +948,7 @@ function breakHold(n, why){
   combo = 0; recordJudge(0);
   if(n.voice) n.voice.stop(0.08);
   thud(0.08);
-  showJudge(why || 'Hold broken', 'rgba(255,170,170,.95)');
+  showJudge(why || 'Hold broken', 'rgba(255,170,170,.95)', n.lane);
   burst(laneX(n.lane), hitY(), 'rgba(190,190,210,1)', 8);
   updateHud();
 }
@@ -957,7 +973,7 @@ function pressLane(lane){
     if(n.holding && n.slideLane === lane && !n.slid &&
        t >= n.time + n.hold * n.slideAt - 0.22){
       n.slid = true; n.lane = lane; score += 60;
-      showJudge('Slide!', '#a8c8ff');
+      showJudge('Slide!', '#a8c8ff', lane);
       burst(laneX(lane), hitY(), LANE_COLORS[lane], 12);
       updateHud(); return;
     }
@@ -981,8 +997,8 @@ function pressLane(lane){
     best.judged = true; best.hit = true;
     combo++; maxCombo = Math.max(maxCombo, combo);
     recordJudge(perfect ? 1 : 0.6);
-    if(perfect){ perfects++; score += 300 + combo * 2; showJudge('Perfect', '#ffd98a'); }
-    else { goods++; score += 150 + combo; showJudge('Good', '#9fe8c0'); }
+    if(perfect){ perfects++; score += 300 + combo * 2; showJudge('Perfect', '#ffd98a', lane); }
+    else { goods++; score += 150 + combo; showJudge('Good', '#9fe8c0', lane); }
     if(perfect) rememberPerfect(best.tone, lane);
     pluck(best.tone, perfect ? 0.42 : 0.30, 1.4, null, perfect ? 1 : 0.32, (lane - 1.5) * 0.42);
     if(perfect) bell(best.tone * 2, 0.045, 1.7, null, (lane - 1.5) * 0.42);
@@ -1002,12 +1018,12 @@ function pressLane(lane){
         for(let i = 0; i < 4; i++) burst(laneX(i), hitY(), LANE_COLORS[i], 16);
         burst(W/2, hitY(), '#ffd98a', 26);
         showJudge('Bloom Wave!', '#ffb3c8');
-      } else showJudge('Echo chain ●○', '#a8c8ff');
+      } else showJudge('Echo chain ●○', '#a8c8ff', lane);
     }
     spawnFlower(lane, chainFlower, 1);
     burst(laneX(lane), hitY(), LANE_COLORS[lane], perfect ? 22 : 12);
   } else {
-    combo = 0; emptyPresses++; recordJudge(0); thud(0.07); showJudge('…', 'rgba(244,236,216,.55)');
+    combo = 0; emptyPresses++; recordJudge(0); thud(0.07); showJudge('…', 'rgba(244,236,216,.55)', lane);
   }
   updateHud();
 }
@@ -2344,7 +2360,7 @@ function draw(now){
       const {gx, gy, gr} = gateGeom(), n = trail.length;
       const pts = trail.map((m, i) => [
         gx + (n === 1 ? 0 : (i / (n - 1) - 0.5) * gr * 1.34),
-        gy + gr * 0.44 - pitchNorm(m.tone) * gr * 0.88, m, i]);
+        gy + gr * (0.50 - pitchNorm(m.tone)), m, i]);
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
       if(n > 1){
         ctx.strokeStyle = `rgba(255,217,138,${demo ? 0.34 : 0.62})`;
@@ -2359,14 +2375,21 @@ function draw(now){
         const flare = Math.max(landAge < 1 ? 1 - landAge : 0, singAge < 1 ? 1 - singAge : 0);
         const tw = 0.72 + 0.28 * Math.sin(now * 0.003 + i * 1.9);
         const r = (demo ? 2.4 : 3.1) * tw + flare * 3.4;
-        const gs = 30 + flare * 64;
-        ctx.globalAlpha = (demo ? 0.30 : 0.42) + flare * 0.5;
+        const gs = 26 + flare * 38;   // capped: sing-back no longer blobs
+        ctx.globalAlpha = (demo ? 0.30 : 0.42) + flare * 0.42;
         ctx.drawImage(glowSprite(flare > 0.05 ? GOLD : LANE_COLORS[m.lane]), x - gs/2, y - gs/2, gs, gs);
         ctx.globalAlpha = demo ? 0.75 : 1;
         ctx.fillStyle = LANE_COLORS[m.lane];
         ctx.beginPath(); ctx.arc(x, y, r, 0, 6.29); ctx.fill();
         ctx.fillStyle = '#fff8e6';
         ctx.beginPath(); ctx.arc(x, y, r * 0.45, 0, 6.29); ctx.fill();
+        if(!demo && m.tone > 587.33){           // dawn-lift star: 4-point sparkle
+          const sp = 9 + flare * 7 + tw * 2;
+          ctx.strokeStyle = `rgba(255,240,200,${0.55 + flare * 0.4})`;
+          ctx.lineWidth = 1.3; ctx.beginPath();
+          ctx.moveTo(x - sp, y); ctx.lineTo(x + sp, y);
+          ctx.moveTo(x, y - sp); ctx.lineTo(x, y + sp); ctx.stroke();
+        }
         if(flare > 0.02){                       // landing / sing-back ring
           ctx.strokeStyle = `rgba(255,226,150,${0.75 * flare})`; ctx.lineWidth = 1.8;
           ctx.beginPath(); ctx.arc(x, y, r + (1 - flare) * 17 + 3, 0, 6.29); ctx.stroke();
@@ -2966,6 +2989,27 @@ function draw(now){
     ctx.strokeStyle = rgba(LANE_COLORS[n.lane], 0.75); ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = '#fff6e2'; ctx.fillText(label, px4, ly3 + 3.5);
   }
+  /* per-lane judgement floaters: transparent text rising from its ring,
+     readable by glow + shadow, occluding no seed behind an opaque pill */
+  if(judgeFloaters.length){
+    judgeFloaters = judgeFloaters.filter(f => now - f.born < 680);
+    ctx.save(); ctx.textAlign = 'center';
+    for(const f of judgeFloaters){
+      const age = (now - f.born) / 680, e = 1 - Math.pow(1 - age, 2);
+      const x = laneX(f.lane), y = hitY() - 46 - e * 30;  // below the conductor's glow
+      const fs = (W < 600 ? 13.5 : 16) * (1 + Math.max(0, 0.18 - age * 0.6));
+      ctx.font = '600 ' + fs.toFixed(1) + 'px Georgia';
+      ctx.globalAlpha = Math.max(0, 1 - Math.pow(age, 1.6));
+      ctx.shadowColor = 'rgba(4,4,20,.95)'; ctx.shadowBlur = 7;
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text.toUpperCase(), x, y);
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = rgba(LANE_COLORS[f.lane], 0.65 * (1 - age));
+      ctx.lineWidth = 1.4; ctx.beginPath();
+      ctx.moveTo(x - 16, y + 7); ctx.lineTo(x + 16, y + 7); ctx.stroke();
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
   /* swaying foreground grass (branches are baked into the backdrop) */
   const veg = 1 + growth*0.4;
   const waveSway = (wavePulseAt && now-wavePulseAt >= 0 && now-wavePulseAt < 1500)
@@ -3049,9 +3093,9 @@ function frame(now){
         n.judged = true; misses++; recordJudge(0);
         if(combo >= 8) thud(0.045);                              // a held breath, not a buzzer
         combo = 0;
-        if(n.hold){ holdsBroken++; showJudge('Hold missed', 'rgba(255,170,170,.95)'); }
-        else if(n.echo && echoChain > 0){ echoChain = 0; showJudge('Echo lost', '#a8c8ff'); }
-        else showJudge('Miss', 'rgba(255,150,150,.9)');
+        if(n.hold){ holdsBroken++; showJudge('Hold missed', 'rgba(255,170,170,.95)', n.lane); }
+        else if(n.echo && echoChain > 0){ echoChain = 0; showJudge('Echo lost', '#a8c8ff', n.lane); }
+        else showJudge('Miss', 'rgba(255,150,150,.9)', n.lane);
         updateHud();
       }
       if(!holdHintShown && n.hold && n.time - t < DIFFS[diff].fall && n.time > t){
